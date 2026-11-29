@@ -94,8 +94,13 @@ if not DEBUG and (_raw_secret_key in _INSECURE_SECRET_PLACEHOLDERS or _raw_secre
 
 SECRET_KEY = _raw_secret_key or 'django-insecure-local-dev-only-syntel'
 
+_raw_allowed_hosts = (
+    os.environ.get('DJANGO_ALLOWED_HOSTS')
+    or os.environ.get('ALLOWED_HOSTS')
+    or ''
+)
 _env_allowed_hosts = [
-    h.strip() for h in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',') if h.strip()
+    h.strip() for h in _raw_allowed_hosts.split(',') if h.strip()
 ]
 if _env_allowed_hosts:
     ALLOWED_HOSTS = _env_allowed_hosts
@@ -135,11 +140,27 @@ CSRF_TRUSTED_ORIGINS = [
     'https://localhost:8000',
     'https://127.0.0.1:8000',
 ]
+_raw_csrf_origins = (
+    os.environ.get('CSRF_TRUSTED_ORIGINS')
+    or os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS')
+    or ''
+)
 _extra_csrf_origins = [
-    o.strip() for o in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()
+    o.strip() for o in _raw_csrf_origins.split(',') if o.strip()
 ]
 if _extra_csrf_origins:
     CSRF_TRUSTED_ORIGINS.extend(_extra_csrf_origins)
+for _host in ALLOWED_HOSTS:
+    _clean_host = _host.strip()
+    if (
+        not _clean_host
+        or _clean_host in ('*', 'localhost', '127.0.0.1', '[::1]')
+        or '://' in _clean_host
+    ):
+        continue
+    _origin = f'https://*{_clean_host}' if _clean_host.startswith('.') else f'https://{_clean_host}'
+    if _origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_origin)
 
 # Session Settings
 SESSION_COOKIE_SECURE = _https_security_enabled
