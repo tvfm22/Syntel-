@@ -74,36 +74,91 @@ def _atomic_copy_file(src: Path, dst: Path) -> None:
         raise
 
 
+def _read_seed_version(path: Path) -> str:
+    """Return stripped seed version string from path, or empty string if absent."""
+    try:
+        if path.is_file():
+            return path.read_text(encoding='utf-8').strip()
+    except OSError:
+        pass
+    return ''
+
+
+def _atomic_write_text(dst: Path, content: str) -> None:
+    """Write UTF-8 text to dst atomically via a temp file + os.replace."""
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f'.{dst.name}.', dir=str(dst.parent))
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as handle:
+            handle.write(content)
+        os.replace(tmp_path, dst)
+    except Exception:
+        try:
+            if tmp_path.exists():
+                tmp_path.unlink()
+        except OSError:
+            pass
+        raise
+
+
+def _remove_sqlite_sidecars(db_path: Path) -> None:
+    """Remove stale SQLite WAL/SHM/journal sidecar files before replacing a DB."""
+    for suffix in ('-wal', '-shm', '-journal'):
+        sidecar = Path(f'{db_path}{suffix}')
+        try:
+            if sidecar.exists():
+                sidecar.unlink()
+        except OSError:
+            pass
+
+
 def ensure_data_dirs(
     data_subdirs: dict[str, Path],
     project_root: Path | None = None,
     data_path: Path | None = None,
 ) -> None:
-    """Create writable data directories and seed DB/uploads into a fresh DATA_PATH atomically."""
+    """Create writable data directories and seed DB/uploads into DATA_PATH atomically.
+
+    Seeding runs in two cases:
+    1. First boot on a fresh persistent disk (target db.sqlite3 does not exist).
+    2. One-time versioned seed update when seed_data/db/seed_version.txt differs
+       from DATA_PATH/db/.seed_version (backing up the previous DB first).
+    """
     for path in data_subdirs.values():
         path.mkdir(parents=True, exist_ok=True)
 
     if project_root is None or data_path is None:
         return
 
-    target_db = data_subdirs['db'] / 'db.sqlite3'
-    if target_db.exists():
-        return
-
     seed_root = _find_seed_root(project_root, data_path)
     if seed_root is None:
         return
 
+    target_db = data_subdirs['db'] / 'db.sqlite3'
+    stamp_path = data_subdirs['db'] / '.seed_version'
+    desired_version = _read_seed_version(seed_root / 'db' / 'seed_version.txt')
+
+    def _needs_seed() -> bool:
+        if not target_db.exists():
+            return True
+        if desired_version and _read_seed_version(stamp_path) != desired_version:
+            return True
+        return False
+
+    if not _needs_seed():
+        return
+
     lock_path = data_subdirs['db'] / '.seed.lock'
     acquired = False
-    for _ in range(50):
+    for _ in range(100):
         try:
             fd = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
             os.close(fd)
             acquired = True
             break
         except FileExistsError:
-            if target_db.exists():
+            if not _needs_seed():
                 return
             time.sleep(0.1)
         except OSError:
@@ -113,11 +168,19 @@ def ensure_data_dirs(
         return
 
     try:
-        if not target_db.exists():
+        if _needs_seed():
+            if target_db.exists() and desired_version:
+                backup_name = f'pre-seed-{desired_version}.sqlite3'
+                backup_path = data_subdirs['backups'] / backup_name
+                if not backup_path.exists():
+                    _atomic_copy_file(target_db, backup_path)
+            _remove_sqlite_sidecars(target_db)
             _atomic_copy_file(seed_root / 'db' / 'db.sqlite3', target_db)
             seed_uploads = seed_root / 'uploads'
             if seed_uploads.exists():
                 shutil.copytree(seed_uploads, data_subdirs['uploads'], dirs_exist_ok=True)
+            if desired_version:
+                _atomic_write_text(stamp_path, desired_version + '\n')
     finally:
         try:
             lock_path.unlink()
