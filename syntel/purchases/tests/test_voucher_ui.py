@@ -314,7 +314,7 @@ class DraftEditCancelTests(VoucherUIBaseline):
         self.stock_a.refresh_from_db()
         self.assertEqual(self.stock_a.quantity, Decimal('10'))
 
-    def test_edit_by_other_user_404(self):
+    def test_edit_by_other_voucher_role_allowed(self):
         v = self._make_draft()
         other = User.objects.create_user(
             username='other_store', password='testpass123', role='store')
@@ -322,13 +322,13 @@ class DraftEditCancelTests(VoucherUIBaseline):
         other.save()
         self.client.login(username='other_store', password='testpass123')
         r = self.client.get(self._url('voucher_edit', voucher_id=v.id))
-        self.assertEqual(r.status_code, 404)
+        self.assertEqual(r.status_code, 200)
 
-    def test_edit_finalized_not_allowed(self):
+    def test_edit_finalized_allowed(self):
         self._create_post('receipt', dest=self.wh_a, qty='1')
         v = WarehouseVoucher.objects.get(voucher_type='receipt')
         r = self.client.get(self._url('voucher_edit', voucher_id=v.id))
-        self.assertEqual(r.status_code, 302)  # خطا → بازگشت به جزئیات
+        self.assertEqual(r.status_code, 200)
 
     def test_cancel_draft(self):
         v = self._make_draft()

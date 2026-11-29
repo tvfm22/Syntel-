@@ -1,15 +1,27 @@
 ﻿{% extends 'base.html' %}
 {% load static custom_filters %}
 
-{% block title %}{% if editing %}ویرایش پیش‌نویس حواله - {{ edit_voucher.voucher_number }}{% else %}ثبت حواله - {{ type_label }}{% endif %} - Kuker{% endblock %}
+{% block title %}{% if editing %}{% if edit_voucher.status == 'draft' %}ویرایش پیش‌نویس حواله{% else %}ویرایش حواله{% endif %} - {{ edit_voucher.voucher_number }}{% else %}ثبت حواله - {{ type_label }}{% endif %} - Kuker{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/jalali_date_group.css' %}">
+<link rel="stylesheet" href="{% static 'css/jalali_date_group.css' %}?v=20261129a">
 <style>
     /* ═══ فرم یکپارچهٔ حواله — هم‌تراز با .ui-* ═══ */
     .mono { font-family: 'Courier New', monospace; font-weight: 700; letter-spacing: 0.04em; }
 
     /* ── اقلام ── */
+    .items-scroll-hint {
+        display: none;
+        align-items: center;
+        gap: 0.35rem;
+        margin-bottom: 0.55rem;
+        font-size: 0.74rem;
+        font-weight: 600;
+        color: var(--text-muted, #64748B);
+    }
+    .items-scroll-hint i { color: var(--primary, #8B5CF6); }
+    .items-scroll { overflow: visible; }
+    .items-table-inner { min-width: 0; }
     .items-head, .item-row {
         display: grid; gap: 0.5rem; align-items: center;
     }
@@ -92,6 +104,52 @@
         display: flex; align-items: flex-start; gap: 0.45rem; line-height: 1.7;
     }
     .hint i { color: var(--primary, #8B5CF6); margin-top: 0.2rem; }
+
+    /* ── موبایل و تبلت: اندازهٔ خوانا برای هر باکس + اسکرول افقی لمسی ── */
+    @media (max-width: 900px) {
+        .items-scroll-hint {
+            display: inline-flex;
+        }
+        .items-scroll {
+            overflow-x: auto;
+            overflow-y: visible;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior-x: contain;
+            margin: 0 -0.35rem;
+            padding: 0 0.35rem 0.5rem;
+        }
+        .items-table-inner {
+            min-width: 850px;
+        }
+        .items-head, .item-row {
+            grid-template-columns: 215px 78px 88px 106px 128px 155px 38px;
+            gap: 0.55rem;
+        }
+        .items-head {
+            font-size: 0.76rem;
+            padding: 0 0.55rem 0.45rem;
+        }
+        .item-row {
+            padding: 0.6rem 0.55rem;
+        }
+        .item-row select, .item-row input {
+            height: 42px;
+            padding: 0 0.7rem;
+            font-size: 0.92rem;
+        }
+        .row-stock-badge {
+            height: 42px;
+            font-size: 0.84rem;
+        }
+        .remove-row {
+            width: 38px;
+            height: 38px;
+            font-size: 0.9rem;
+        }
+        .ui-form-actions {
+            flex-wrap: wrap;
+        }
+    }
 </style>
 {% endblock %}
 
@@ -100,10 +158,14 @@
 
     <header class="ui-topbar">
         <div class="ui-heading">
-            <h1 class="ui-title">{% if editing %}ویرایش پیش‌نویس: <span class="mono" style="font-size:1.05rem">{{ edit_voucher.voucher_number }}</span>{% else %}ثبت {{ type_label }}{% endif %}</h1>
+            <h1 class="ui-title">{% if editing %}{% if edit_voucher.status == 'draft' %}ویرایش پیش‌نویس:{% else %}ویرایش حواله:{% endif %} <span class="mono" style="font-size:1.05rem">{{ edit_voucher.voucher_number }}</span>{% else %}ثبت {{ type_label }}{% endif %}</h1>
             <div class="ui-subtitle">
                 <span>
-                    {% if editing %}این پیش‌نویس هنوز اثر روی موجودی ندارد — پس از ثبت، اثر اعمال می‌شود.{% else %}
+                    {% if editing %}
+                        {% if edit_voucher.status == 'finalized' %}این حواله نهایی‌شده است — با ذخیرهٔ تغییرات، مابه‌التفاوت موجودی به‌صورت خودکار روی انبار اعمال و به‌عنوان تراکنش اصلاحی در سوابق ثبت می‌شود.
+                        {% elif edit_voucher.status == 'submitted' %}این حواله در انتظار تأیید مدیر است و هنوز اثری روی موجودی نداشته است.
+                        {% else %}این پیش‌نویس هنوز اثر روی موجودی ندارد — پس از ثبت، اثر اعمال می‌شود.{% endif %}
+                    {% else %}
                     {% if voucher_type == 'adjustment' %}تعدیل پس از ثبت، برای نهایی‌سازی به تأیید مدیر می‌رود.
                     {% elif voucher_type == 'direct_delivery' %}کالای تازه‌خرید از انبارِ انتخابی می‌گذرد: ورود و بلافاصله خروجِ آن ثبت می‌شود و «تحویل به بخش» در سوابق می‌ماند — موجودیِ خالصِ انبار تغییر نمی‌کند.
                     {% else %}ثبت نوع‌های روتین، همان لحظه اثر روی موجودی دارد.{% endif %}{% endif %}
@@ -196,20 +258,34 @@
                 </div>
                 <div class="ui-field" style="grid-column:1/-1">
                     <label class="ui-field-label"><i class="fas fa-align-right" style="color:var(--primary)"></i> توضیحات</label>
-                    <textarea name="description" class="ui-textarea" style="min-height:70px;" placeholder="شرح سند (اختیاری)">{{ edit_voucher.description|default:form_description|default:'' }}</textarea>
+                    <textarea name="description" class="ui-textarea" style="min-height:70px;" placeholder="شرح سند (اختیاری)">{{ form_description|default:'' }}</textarea>
                 </div>
+                {% if editing and edit_voucher.status == 'finalized' %}
+                <div class="ui-field" style="grid-column:1/-1">
+                    <label class="ui-field-label"><i class="fas fa-pen-to-square" style="color:var(--primary)"></i> دلیل ویرایش <span style="font-weight:500;color:var(--text-muted)">(اختیاری — در سابقهٔ تراکنش اصلاحی ثبت می‌شود)</span></label>
+                    <input type="text" name="edit_reason" class="ui-input" placeholder="مثلاً: اصلاح مقدار واردشده یا تاریخ سند" value="{{ edit_reason|default:'' }}">
+                </div>
+                {% endif %}
             </div>
         </section>
 
         <!-- اقلام -->
         <section class="ui-form-card" style="margin-bottom:0;">
             <div class="ui-card-title" style="margin-bottom:0.95rem;"><i class="fas fa-list-ul"></i> اقلام حواله</div>
-            <div class="items-head">
-                <span>محصول</span><span>موجودی</span>
-                <span>واحد</span><span>مقدار پایه</span><span>قیمت واحد</span>
-                <span>توضیح قلم</span><span></span>
+            <div class="items-scroll-hint" aria-hidden="true">
+                <i class="fas fa-arrows-left-right"></i>
+                <span>برای دیدن و پر کردن همهٔ ستون‌ها، جدول را به چپ و راست بکشید</span>
             </div>
-            <div id="itemsContainer"></div>
+            <div class="items-scroll" id="itemsScroll">
+                <div class="items-table-inner">
+                    <div class="items-head">
+                        <span>محصول</span><span>موجودی</span>
+                        <span>واحد</span><span>مقدار پایه</span><span>قیمت واحد</span>
+                        <span>توضیح قلم</span><span></span>
+                    </div>
+                    <div id="itemsContainer"></div>
+                </div>
+            </div>
             <button type="button" class="add-row-btn" id="addRowBtn">
                 <i class="fas fa-plus"></i> افزودن قلم
             </button>
@@ -224,6 +300,15 @@
         </section>
 
         <div class="ui-form-actions" style="justify-content:flex-start;border-top:none;padding-top:0;margin-top:0;">
+            {% if editing and edit_voucher.status == 'finalized' %}
+            <button type="submit" name="action" value="save" class="ui-btn ui-btn-primary is-lg" id="submitBtn">
+                <i class="fas fa-floppy-disk"></i> ذخیره تغییرات و اعمال اصلاح موجودی
+            </button>
+            {% elif editing and edit_voucher.status == 'submitted' %}
+            <button type="submit" name="action" value="save" class="ui-btn ui-btn-primary is-lg" id="submitBtn">
+                <i class="fas fa-floppy-disk"></i> ذخیره تغییرات حواله
+            </button>
+            {% else %}
             <button type="submit" name="action" value="submit" class="ui-btn ui-btn-success is-lg" id="submitBtn">
                 <i class="fas fa-check-double"></i>
                 {% if voucher_type == 'adjustment' %}ثبت (در انتظار تأیید مدیر){% elif voucher_type == 'direct_delivery' %}ثبت و تحویل به بخش{% else %}ثبت و نهایی‌سازی{% endif %}
@@ -231,6 +316,7 @@
             <button type="submit" name="action" value="draft" class="ui-btn ui-btn-ghost is-lg">
                 <i class="fas fa-pen"></i> {% if editing %}ذخیره تغییرات پیش‌نویس{% else %}ذخیره به‌عنوان پیش‌نویس{% endif %}
             </button>
+            {% endif %}
             <a href="{% if editing %}{% url 'voucher_detail' cafe_code=cafe_code voucher_id=edit_voucher.id %}{% else %}{% url 'voucher_list' cafe_code=cafe_code %}{% endif %}" class="ui-btn ui-btn-ghost is-lg">انصراف</a>
         </div>
     </form>
@@ -239,7 +325,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/jalali_date_group.js' %}"></script>
+<script src="{% static 'js/jalali_date_group.js' %}?v=20261129a"></script>
 <script>
 (function () {
     'use strict';
@@ -409,6 +495,35 @@
             row.querySelector('.row-unit-display').value = '';
         }
 
+        var itemsScroll = document.getElementById('itemsScroll');
+
+        function positionDrop() {
+            if (drop.hidden) return;
+            var rect = input.getBoundingClientRect();
+            // در موبایل با اسکرول افقی، منو با position: fixed نمایش داده می‌شود تا زیر overflow بریده نشود
+            if (itemsScroll && itemsScroll.scrollWidth > itemsScroll.clientWidth + 2) {
+                var vw = window.innerWidth || document.documentElement.clientWidth;
+                var width = Math.max(rect.width, 215);
+                if (width > vw - 16) width = vw - 16;
+                var left = rect.left;
+                if (left + width > vw - 8) left = vw - width - 8;
+                if (left < 8) left = 8;
+                drop.style.position = 'fixed';
+                drop.style.top = (rect.bottom + 3) + 'px';
+                drop.style.left = left + 'px';
+                drop.style.right = 'auto';
+                drop.style.width = width + 'px';
+                drop.style.zIndex = '1200';
+            } else {
+                drop.style.position = '';
+                drop.style.top = '';
+                drop.style.left = '';
+                drop.style.right = '';
+                drop.style.width = '';
+                drop.style.zIndex = '';
+            }
+        }
+
         function closeDrop() {
             drop.hidden = true;
             matches = [];
@@ -427,13 +542,14 @@
                 drop.appendChild(none);
                 active = -1;
                 drop.hidden = false;
+                positionDrop();
                 return;
             }
             matches.forEach(function (p, i) {
                 var el = document.createElement('div');
                 el.className = 'prod-ac-item' + (i === 0 ? ' active' : '');
                 el.textContent = p.name;
-                el.addEventListener('mousedown', function (ev) {
+                el.addEventListener(window.PointerEvent ? 'pointerdown' : 'mousedown', function (ev) {
                     ev.preventDefault();
                     pickProduct(p);
                 });
@@ -441,6 +557,7 @@
             });
             active = 0;
             drop.hidden = false;
+            positionDrop();
         }
 
         function markActive() {
@@ -500,6 +617,11 @@
         document.addEventListener('click', function (ev) {
             if (!row.contains(ev.target)) closeDrop();
         });
+        if (itemsScroll) {
+            itemsScroll.addEventListener('scroll', positionDrop, { passive: true });
+        }
+        window.addEventListener('scroll', positionDrop, { passive: true });
+        window.addEventListener('resize', positionDrop, { passive: true });
     }
 
     function addRow(data) {

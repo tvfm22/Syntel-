@@ -195,13 +195,16 @@
                         <td style="font-weight:700">{{ m.stock_item.product.name }}</td>
                         <td style="font-size:0.8rem">{{ m.stock_item.warehouse.name }}</td>
                         <td>
-                            <span class="ui-pill {% if m.transaction_type == 'in' %}is-ok{% elif m.transaction_type == 'out' %}is-danger{% elif m.transaction_type == 'adjustment' %}is-accent{% else %}is-muted{% endif %}">
+                            <span class="ui-pill {% if m.transaction_type == 'in' %}is-ok{% elif m.transaction_type == 'out' %}is-danger{% elif m.transaction_type == 'adjustment' %}is-accent{% else %}is-muted{% endif %}" title="{{ m.description }}">
                                 {% if m.transaction_type == 'in' %}<i class="fas fa-arrow-down"></i>
                                 {% elif m.transaction_type == 'out' %}<i class="fas fa-arrow-up"></i>
                                 {% elif m.transaction_type == 'adjustment' %}<i class="fas fa-scale-balanced"></i>
                                 {% else %}<i class="fas fa-circle-info"></i>{% endif %}
                                 {{ tx_type_labels|get_item:m.transaction_type }}
                             </span>
+                            {% if m.reference_type == 'warehouse_voucher_edit' %}
+                            <span class="ui-pill is-warn" style="margin-inline-start:0.25rem;" title="{{ m.description }}">اصلاحی</span>
+                            {% endif %}
                         </td>
                         <td class="ui-num" style="font-weight:700">{{ m.quantity|qty_comma }} {{ m.unit.name|default:'' }}</td>
                         <td class="ui-num">{{ m.previous_quantity|qty_comma }}</td>
@@ -281,9 +284,9 @@
             <div class="actions-row">
                 {% if can_edit %}
                 <a href="{% url 'voucher_edit' cafe_code=cafe_code voucher_id=voucher.id %}" class="ui-btn ui-btn-ghost is-sm">
-                    <i class="fas fa-pen"></i> ویرایش پیش‌نویس
+                    <i class="fas fa-pen"></i> {% if voucher.status == 'draft' %}ویرایش پیش‌نویس{% else %}ویرایش حواله{% endif %}
                 </a>
-                {% if items %}
+                {% if voucher.status == 'draft' and items %}
                 <form method="post" action="{% url 'voucher_edit' cafe_code=cafe_code voucher_id=voucher.id %}" style="display:inline;margin:0"
                       onsubmit="return confirm('حوالهٔ {{ voucher.voucher_number|escapejs }} ثبت و نهایی شود؟');">
                     {% csrf_token %}

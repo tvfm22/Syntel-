@@ -215,9 +215,13 @@
                                 <a href="{% url 'voucher_detail' cafe_code=cafe_code voucher_id=v.id %}" class="ui-row-action">
                                     <i class="fas fa-eye"></i> مشاهده
                                 </a>
-                                {% if v.status == 'draft' %}
-                                    {% if v.created_by_id == user.id or user.role == 'manager' or user.role == 'admin' or user.role == 'ceo' %}
-                                    <a href="{% url 'voucher_edit' cafe_code=cafe_code voucher_id=v.id %}" class="ui-row-action" title="ویرایش پیش‌نویس">
+                                {% if can_edit_vouchers %}
+                                    {% if v.status == 'draft' or v.status == 'submitted' %}
+                                    <a href="{% url 'voucher_edit' cafe_code=cafe_code voucher_id=v.id %}" class="ui-row-action" title="{% if v.status == 'draft' %}ویرایش پیش‌نویس{% else %}ویرایش حواله{% endif %}">
+                                        <i class="fas fa-pen"></i>
+                                    </a>
+                                    {% elif v.status == 'finalized' and not v.reversed_at and not v.reverses_id %}
+                                    <a href="{% url 'voucher_edit' cafe_code=cafe_code voucher_id=v.id %}" class="ui-row-action" title="ویرایش حواله">
                                         <i class="fas fa-pen"></i>
                                     </a>
                                     {% endif %}

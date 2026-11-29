@@ -103,6 +103,14 @@ class FinalizeResult:
     is_reversal: bool = False
 
 
+@dataclass(frozen=True)
+class EditResult:
+    """نتیجهٔ ویرایش حوالهٔ نهایی‌شده با ثبت تراکنش‌های اصلاحی."""
+    voucher: WarehouseVoucher
+    stock_transactions: tuple = ()
+    changed_stock: bool = False
+
+
 @dataclass
 class _PlannedMovement:
     """یک حرکت واحد: قلم حواله → موجودی انبار با دلتای علامت‌دار (مثبت=افزایش)"""
@@ -768,3 +776,158 @@ def reverse_voucher(voucher, created_by=None, description=None):
 
         # نهایی‌سازیِ حوالهٔ آینه‌ای — داخل همان تراکنش؛ اصلی را «برگشت‌خورده» می‌کند
         return finalize_voucher(reversal, finalized_by=created_by)
+
+
+def edit_finalized_voucher(
+    voucher,
+    *,
+    source_warehouse,
+    destination_warehouse,
+    department,
+    date,
+    description,
+    lines,
+    edited_by=None,
+    edit_reason='',
+):
+    """ویرایش مستقیم حوالهٔ «نهایی‌شده» با اعمال اتمیک مابه‌التفاوت موجودی.
+
+    - شمارهٔ حواله ثابت می‌ماند و سند درجا به‌روزرسانی می‌شود.
+    - اثر خالص قبلی و جدید روی هر موجودی انبار محاسبه و فقط مابه‌التفاوت (دلتا)
+      روی StockItem اعمال می‌شود.
+    - هیچ StockTransaction قبلی حذف یا دستکاری نمی‌شود؛ برای هر موجودیِ دارای
+      تغییر، یک ردیف تغییرناپذیر جدید با reference_type='warehouse_voucher_edit'
+      ثبت می‌گردد.
+    - اگر تغییر فقط در تاریخ/توضیحات/قیمت واحد باشد (مابه‌التفاوت صفر)،
+      موجودی انبار و تراکنش‌ها دست‌نخورده می‌مانند.
+    - در صورت عدم کفایت موجودی یا خطای اعتبارسنجی، کل تراکنش برمی‌گردد (rollback).
+    """
+    if voucher.pk is None:
+        raise VoucherValidationError('حوالهٔ ذخیره‌نشده قابل ویرایش نیست.')
+    if not lines:
+        raise VoucherValidationError('حوالهٔ بدون قلم قابل ذخیره نیست.')
+
+    with transaction.atomic():
+        v = (
+            WarehouseVoucher.objects.select_for_update(of=('self',))
+            .select_related('cafe', 'source_warehouse', 'destination_warehouse', 'department', 'reverses')
+            .get(pk=voucher.pk)
+        )
+        if v.reverses_id:
+            raise VoucherStateError('حوالهٔ برگشتی قابل ویرایش نیست.')
+        if v.status != 'finalized' or v.reversed_at:
+            raise VoucherStateError('فقط حوالهٔ «نهایی‌شده» و برگشت‌نخورده قابل ویرایش است.')
+
+        # ── اثر خالص قبلی روی هر StockItem ──
+        old_plans = _plan_movements(v)
+        old_net: dict[int, Decimal] = {}
+        stock_units: dict[int, int] = {}
+        for p in old_plans:
+            old_net[p.stock_item_id] = old_net.get(p.stock_item_id, Decimal('0')) + p.delta
+            if p.item.unit_id:
+                stock_units[p.stock_item_id] = p.item.unit_id
+
+        # ── اعمال مقادیر جدید روی سند و اقلام (داخل تراکنش اتمیک) ──
+        v.source_warehouse = source_warehouse
+        v.destination_warehouse = destination_warehouse
+        v.department = department
+        v.date = date
+        v.description = description
+        try:
+            v.full_clean(
+                exclude=['voucher_number', 'status', 'created_by', 'approver', 'approved_at']
+            )
+        except ValidationError as exc:
+            raise VoucherValidationError(f'سند ناسازگار است: {exc}') from exc
+        v.save()
+
+        v.items.all().delete()
+        for line in lines:
+            WarehouseVoucherItem.objects.create(voucher=v, **line)
+
+        # ── اثر خالص جدید روی هر StockItem ──
+        new_plans = _plan_movements(v)
+        new_net: dict[int, Decimal] = {}
+        for p in new_plans:
+            new_net[p.stock_item_id] = new_net.get(p.stock_item_id, Decimal('0')) + p.delta
+            if p.item.unit_id:
+                stock_units[p.stock_item_id] = p.item.unit_id
+
+        # ── مابه‌التفاوت خالص (جدید − قبلی) ──
+        all_si_ids = sorted(set(old_net.keys()) | set(new_net.keys()))
+        diff_net: dict[int, Decimal] = {}
+        for si_id in all_si_ids:
+            delta = new_net.get(si_id, Decimal('0')) - old_net.get(si_id, Decimal('0'))
+            if delta != 0:
+                diff_net[si_id] = delta
+
+        txs = []
+        if diff_net:
+            locked = {
+                si.id: si
+                for si in StockItem.objects.select_for_update(of=('self',))
+                .select_related('product', 'warehouse')
+                .filter(id__in=sorted(diff_net.keys()))
+                .order_by('id')
+            }
+            if len(locked) != len(diff_net):
+                raise VoucherValidationError('برخی موجودی‌های انبارِ این حواله یافت نشدند.')
+
+            # ── گارد کفایت موجودی پیش از هر تغییر ──
+            for si_id, delta in diff_net.items():
+                if delta < 0:
+                    si = locked[si_id]
+                    allow_negative = (
+                        v.voucher_type in ALLOW_NEGATIVE_STOCK
+                        or bool(si.warehouse and si.warehouse.allow_negative_stock)
+                    )
+                    if not allow_negative and si.quantity < -delta:
+                        raise InsufficientStockError(
+                            f'موجودی «{si.product.name}» در انبار «{si.warehouse.name}» برای اعمال این ویرایش کافی نیست '
+                            f'(کاهش مورد نیاز: {-delta}، موجودی فعلی: {si.quantity}).'
+                        )
+
+            reason_clean = (edit_reason or '').strip()
+            reason_suffix = f' — دلیل: {reason_clean}' if reason_clean else ''
+            for si_id in sorted(diff_net.keys()):
+                delta = diff_net[si_id]
+                si_locked = locked[si_id]
+                allow_negative = (
+                    v.voucher_type in ALLOW_NEGATIVE_STOCK
+                    or bool(si_locked.warehouse and si_locked.warehouse.allow_negative_stock)
+                )
+                ok, prev_qty, new_qty = _change_stock_quantity(
+                    si_id, delta, allow_negative=allow_negative,
+                )
+                if not ok:
+                    raise InsufficientStockError(
+                        f'موجودی «{si_locked.product.name}» برای اعمال این ویرایش کافی نیست.'
+                    )
+                desc = (
+                    f'اصلاح (ویرایش) حوالهٔ {v.get_voucher_type_display()} #{v.voucher_number} '
+                    f'- {si_locked.product.name}{reason_suffix}'
+                )
+                tx = StockTransaction.objects.create(
+                    stock_item_id=si_id,
+                    transaction_type=_tx_type_for(v.voucher_type, delta),
+                    quantity=abs(delta),
+                    unit_id=stock_units.get(si_id) or si_locked.unit_id,
+                    reference_type='warehouse_voucher_edit',
+                    reference_id=v.id,
+                    voucher=v,
+                    description=desc,
+                    created_by=edited_by or v.created_by,
+                    previous_quantity=prev_qty,
+                    new_quantity=new_qty,
+                )
+                txs.append(tx)
+
+        logger.info(
+            'حوالهٔ نهایی‌شدهٔ %s #%s ویرایش شد (%d قلم جدید، %d تراکنش اصلاحی)',
+            v.get_voucher_type_display(), v.voucher_number, len(lines), len(txs),
+        )
+        return EditResult(
+            voucher=v,
+            stock_transactions=tuple(txs),
+            changed_stock=bool(txs),
+        )

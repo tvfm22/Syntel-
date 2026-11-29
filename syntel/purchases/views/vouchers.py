@@ -11,6 +11,7 @@ from ..models import WarehouseVoucher
 from ..models import WarehouseVoucherItem
 from ..services.inventory import InventoryServiceError
 from ..services.inventory import VoucherValidationError
+from ..services.inventory import edit_finalized_voucher
 from ..services.inventory import finalize_voucher
 from ..services.inventory import next_voucher_number
 from ..services.inventory import reverse_voucher
@@ -57,6 +58,7 @@ VOUCHER_WAREHOUSE_FIELDS = {
 
 
 _VOUCHER_DEPARTMENT_TYPES = {'direct_delivery'}
+_VOUCHER_EDIT_ROLES = frozenset({'store', 'purchasing', 'manager', 'admin', 'ceo', 'warehouse'})
 
 
 def _is_manager_user(user) -> bool:
@@ -66,6 +68,36 @@ def _is_manager_user(user) -> bool:
         or getattr(user, 'role', None) in ('manager', 'admin', 'ceo')
         or getattr(user, 'secondary_role', None) in ('manager', 'admin', 'ceo')
     )
+
+
+def _user_can_edit_vouchers(user) -> bool:
+    """همهٔ نقش‌های دارای دسترسی ثبت حواله، مجاز به ویرایش حواله‌های قابل‌ویرایش‌اند."""
+    return bool(
+        getattr(user, 'is_superuser', False)
+        or getattr(user, 'role', None) in _VOUCHER_EDIT_ROLES
+        or getattr(user, 'secondary_role', None) in _VOUCHER_EDIT_ROLES
+    )
+
+
+def _is_voucher_editable(voucher: WarehouseVoucher) -> bool:
+    """پیش‌نویس، ثبت‌شده (در انتظار تأیید) و نهایی‌شدهٔ برگشت‌نخورده قابل ویرایش‌اند."""
+    if voucher.reverses_id:
+        return False
+    if voucher.status in ('draft', 'submitted'):
+        return True
+    if voucher.status == 'finalized' and not voucher.reversed_at:
+        return True
+    return False
+
+
+def _voucher_not_editable_message(voucher: WarehouseVoucher) -> str:
+    if voucher.reverses_id:
+        return 'حوالهٔ برگشتی قابل ویرایش نیست.'
+    if voucher.status == 'reversed' or voucher.reversed_at:
+        return 'حوالهٔ برگشت‌خورده قابل ویرایش نیست.'
+    if voucher.status == 'cancelled':
+        return 'حوالهٔ لغوشده قابل ویرایش نیست.'
+    return 'این حواله در وضعیت فعلی قابل ویرایش نیست.'
 
 
 def _voucher_datetime_from_input(raw, default_time=None):
@@ -328,6 +360,7 @@ def voucher_list(request: HttpRequest) -> HttpResponse:
             f['date_from'], f['date_to'], f['source_warehouse'],
             f['dest_warehouse'], f['product'], f['department'], f['creator'],
         ]),
+        'can_edit_vouchers': _user_can_edit_vouchers(request.user),
         'cafe_code': cafe.code if cafe else '',
     })
 
@@ -467,8 +500,8 @@ def voucher_detail(request: HttpRequest, voucher_id: int) -> HttpResponse:
         'voucher': voucher,
         'items': items,
         'movements': movements,
-        'can_edit': (voucher.status == 'draft'
-                     and (voucher.created_by_id == request.user.id or is_manager)),
+        'can_edit': (_user_can_edit_vouchers(request.user)
+                     and _is_voucher_editable(voucher)),
         'can_cancel': voucher.status in ('draft', 'submitted'),
         'can_approve': (is_manager and voucher.status == 'submitted'
                         and (voucher.voucher_type in WarehouseVoucher.APPROVAL_REQUIRED_TYPES
@@ -486,18 +519,33 @@ def voucher_detail(request: HttpRequest, voucher_id: int) -> HttpResponse:
 @custom_login_required
 @role_required(['store', 'purchasing', 'manager', 'admin', 'ceo', 'warehouse'])
 def voucher_edit(request: HttpRequest, voucher_id: int) -> HttpResponse:
-    """ویرایش پیش‌نویس حواله — فقط draft و فقط توسط ایجادکننده (یا مدیر)"""
+    """ویرایش حوالهٔ انبار — پیش‌نویس، ثبت‌شده (در انتظار تأیید) و نهایی‌شده (با ثبت تراکنش اصلاحی)"""
     cafe = get_cafe_from_request(request)
     voucher = get_scoped_object_or_404(WarehouseVoucher, request, id=voucher_id)
-    is_manager = _is_manager_user(request.user)
-    if voucher.status != 'draft':
-        messages.error(request, 'فقط پیش‌نویس قابل ویرایش است.')
+    if not _is_voucher_editable(voucher):
+        messages.error(request, _voucher_not_editable_message(voucher))
         return redirect('voucher_detail', cafe_code=cafe.code, voucher_id=voucher.id)
-    if voucher.created_by_id != request.user.id and not is_manager:
-        raise Http404('فقط ایجادکنندهٔ پیش‌نویس می‌تواند آن را ویرایش کند')
+
+    def _render_edit_error(err_list, *, src_wh=None, dst_wh=None, dept=None, edit_reason=''):
+        return _render_voucher_form(
+            request, cafe, voucher.voucher_type,
+            src_wh or dst_wh or voucher.source_warehouse or voucher.destination_warehouse,
+            {
+                'editing': True,
+                'edit_voucher': voucher,
+                'form_errors': err_list,
+                'prefill_items': _voucher_prefill_items(request, cafe),
+                'form_description': request.POST.get('description', ''),
+                'form_date': _jalali_input_value(request.POST.get('date', '')),
+                'form_source_wh': src_wh,
+                'form_dest_wh': dst_wh,
+                'selected_department': dept if dept is not None else voucher.department,
+                'edit_reason': edit_reason,
+            },
+        )
 
     if request.method == 'POST':
-        action = request.POST.get('action', 'draft')
+        action = request.POST.get('action', 'draft' if voucher.status == 'draft' else 'save')
         quick_submit = request.POST.get('quick_submit') == '1'
 
         if quick_submit and action == 'submit':
@@ -505,7 +553,7 @@ def voucher_edit(request: HttpRequest, voucher_id: int) -> HttpResponse:
                 with transaction.atomic():
                     locked_voucher = get_scoped_locked_object_or_404(WarehouseVoucher, request, id=voucher_id)
                     if locked_voucher.status != 'draft':
-                        messages.error(request, 'فقط پیش‌نویس قابل ویرایش است.')
+                        messages.error(request, 'ثبت سریع فقط برای پیش‌نویس مجاز است.')
                         return redirect('voucher_detail', cafe_code=cafe.code, voucher_id=locked_voucher.id)
                     if not locked_voucher.items.exists():
                         messages.error(request, 'حداقل یک قلم کالا وارد کنید')
@@ -529,6 +577,7 @@ def voucher_edit(request: HttpRequest, voucher_id: int) -> HttpResponse:
                 messages.success(request, f'حوالهٔ {locked_voucher.voucher_number} نهایی‌سازی شد و اثر آن روی موجودی اعمال شد.')
             return redirect('voucher_detail', cafe_code=cafe.code, voucher_id=voucher.id)
 
+        edit_reason = request.POST.get('edit_reason', '').strip()
         try:
             src_id = int(request.POST.get('source_warehouse')) if request.POST.get('source_warehouse') else None
             dst_id = int(request.POST.get('dest_warehouse')) if request.POST.get('dest_warehouse') else None
@@ -537,43 +586,85 @@ def voucher_edit(request: HttpRequest, voucher_id: int) -> HttpResponse:
         src_wh = get_scoped_object_or_404(Warehouse, request, id=src_id) if src_id else None
         dst_wh = get_scoped_object_or_404(Warehouse, request, id=dst_id) if dst_id else None
 
-        dept = voucher.department  # پیش‌فرض: نگه‌داشتن بخشِ قبلی پیش‌نویس
+        dept = voucher.department  # پیش‌فرض: نگه‌داشتن بخشِ قبلی سند
         if voucher.voucher_type in _VOUCHER_DEPARTMENT_TYPES:
             dept_id_str = request.POST.get('department', '').strip()
             if not dept_id_str or not dept_id_str.isdigit():
                 messages.error(request, 'بخش گیرنده را انتخاب کنید')
-                return redirect('voucher_edit', cafe_code=cafe.code, voucher_id=voucher.id)
+                return _render_edit_error(
+                    ['بخش گیرنده الزامی است'],
+                    src_wh=src_wh, dst_wh=dst_wh, dept=None, edit_reason=edit_reason,
+                )
             dept = get_scoped_object_or_404(Department, request, id=int(dept_id_str))
 
         lines, errors = _parse_voucher_lines(request, cafe, voucher.voucher_type)
         if not lines and not errors:
             errors.append('حداقل یک قلم کالا وارد کنید')
-        if errors:
-            for e in errors:
-                messages.error(request, e)
-            return redirect('voucher_edit', cafe_code=cafe.code, voucher_id=voucher.id)
 
-        # تاریخ شمسی است؛ ساعتِ قبلیِ پیش‌نویس حفظ می‌شود
+        # تاریخ شمسی است؛ ساعتِ قبلیِ سند حفظ می‌شود
         date_str = request.POST.get('date', '').strip()
         previous_time = (timezone.localtime(voucher.date).time()
                          if timezone.is_aware(voucher.date) else voucher.date.time())
         vdate, date_ok = _voucher_datetime_from_input(date_str, default_time=previous_time)
         if not date_ok:
-            messages.error(request, 'تاریخ واردشده معتبر نیست — نمونهٔ درست: ۱۴۰۵/۰۸/۰۵')
-            return redirect('voucher_edit', cafe_code=cafe.code, voucher_id=voucher.id)
+            errors.append('تاریخ واردشده معتبر نیست — نمونهٔ درست: ۱۴۰۵/۰۸/۰۵')
 
+        if errors:
+            for e in errors:
+                messages.error(request, e)
+            return _render_edit_error(
+                errors, src_wh=src_wh, dst_wh=dst_wh, dept=dept, edit_reason=edit_reason,
+            )
+
+        description = request.POST.get('description', '').strip()
+
+        # ── ویرایش حوالهٔ نهایی‌شده با ثبت تراکنش‌های اصلاحی مابه‌التفاوت ──
+        if voucher.status == 'finalized':
+            try:
+                result = edit_finalized_voucher(
+                    voucher,
+                    source_warehouse=src_wh,
+                    destination_warehouse=dst_wh,
+                    department=dept,
+                    date=vdate,
+                    description=description,
+                    lines=lines,
+                    edited_by=request.user,
+                    edit_reason=edit_reason,
+                )
+            except (ValidationError, InventoryServiceError) as exc:
+                messages.error(request, f'ویرایش حواله انجام نشد: {exc}')
+                return _render_edit_error(
+                    [str(exc)], src_wh=src_wh, dst_wh=dst_wh, dept=dept, edit_reason=edit_reason,
+                )
+
+            if result.changed_stock:
+                messages.success(
+                    request,
+                    f'حوالهٔ {voucher.voucher_number} ویرایش شد و مابه‌التفاوت موجودی اعمال گردید '
+                    f'({len(result.stock_transactions)} تراکنش اصلاحی).',
+                )
+            else:
+                messages.success(
+                    request,
+                    f'حوالهٔ {voucher.voucher_number} ویرایش شد (بدون تغییر در موجودی انبار).',
+                )
+            return redirect('voucher_detail', cafe_code=cafe.code, voucher_id=voucher.id)
+
+        # ── ویرایش پیش‌نویس (draft) یا ثبت‌شدهٔ در انتظار تأیید (submitted) ──
         try:
             with transaction.atomic():
                 locked_voucher = get_scoped_locked_object_or_404(WarehouseVoucher, request, id=voucher_id)
-                if locked_voucher.status != 'draft':
-                    messages.error(request, 'فقط پیش‌نویس قابل ویرایش است.')
+                if locked_voucher.status not in ('draft', 'submitted'):
+                    messages.error(request, _voucher_not_editable_message(locked_voucher))
                     return redirect('voucher_detail', cafe_code=cafe.code, voucher_id=locked_voucher.id)
+                was_draft = locked_voucher.status == 'draft'
                 locked_voucher.source_warehouse = src_wh
                 locked_voucher.destination_warehouse = dst_wh
                 locked_voucher.department = dept
                 locked_voucher.date = vdate
-                locked_voucher.description = request.POST.get('description', '').strip()
-                if action == 'submit':
+                locked_voucher.description = description
+                if was_draft and action == 'submit':
                     locked_voucher.status = 'submitted'
                 locked_voucher.full_clean(
                     exclude=['voucher_number', 'status', 'created_by', 'approver', 'approved_at']
@@ -582,18 +673,22 @@ def voucher_edit(request: HttpRequest, voucher_id: int) -> HttpResponse:
                 locked_voucher.items.all().delete()
                 for line in lines:
                     WarehouseVoucherItem.objects.create(voucher=locked_voucher, **line)
-                if action == 'submit':
+                if was_draft and action == 'submit':
                     if not (locked_voucher.voucher_type in WarehouseVoucher.APPROVAL_REQUIRED_TYPES
                             or locked_voucher.requires_approval):
                         finalize_voucher(locked_voucher, finalized_by=request.user)
         except ValidationError as exc:
             messages.error(request, f'سند ناسازگار است: {exc}')
-            return redirect('voucher_edit', cafe_code=cafe.code, voucher_id=voucher.id)
+            return _render_edit_error(
+                [str(exc)], src_wh=src_wh, dst_wh=dst_wh, dept=dept, edit_reason=edit_reason,
+            )
         except InventoryServiceError as exc:
             messages.error(request, f'حواله ثبت نشد: {exc}')
-            return redirect('voucher_edit', cafe_code=cafe.code, voucher_id=voucher.id)
+            return _render_edit_error(
+                [str(exc)], src_wh=src_wh, dst_wh=dst_wh, dept=dept, edit_reason=edit_reason,
+            )
 
-        if action == 'submit':
+        if was_draft and action == 'submit':
             if (locked_voucher.voucher_type in WarehouseVoucher.APPROVAL_REQUIRED_TYPES
                     or locked_voucher.requires_approval):
                 messages.success(request, f'حوالهٔ {voucher.voucher_number} ثبت شد و در انتظار تأیید مدیر است.')
@@ -604,8 +699,10 @@ def voucher_edit(request: HttpRequest, voucher_id: int) -> HttpResponse:
                     f'حوالهٔ {voucher.voucher_number} نهایی شد؛ کالا به «{_dept_name}» تحویل داده شد.')
             else:
                 messages.success(request, f'حوالهٔ {voucher.voucher_number} نهایی‌سازی شد و اثر آن روی موجودی اعمال شد.')
-        else:
+        elif was_draft:
             messages.success(request, f'پیش‌نویس {voucher.voucher_number} به‌روزرسانی شد.')
+        else:
+            messages.success(request, f'حوالهٔ {voucher.voucher_number} به‌روزرسانی شد (همچنان در انتظار تأیید مدیر).')
         return redirect('voucher_detail', cafe_code=cafe.code, voucher_id=voucher.id)
 
     items = voucher.items.select_related('product', 'unit').all()
@@ -614,6 +711,7 @@ def voucher_edit(request: HttpRequest, voucher_id: int) -> HttpResponse:
                                 {'editing': True, 'edit_voucher': voucher,
                                  'edit_items': items,
                                  'form_date': _format_jalali_date(voucher.date),
+                                 'form_description': voucher.description,
                                  'edit_source_wh': voucher.source_warehouse,
                                  'edit_dest_wh': voucher.destination_warehouse,
                                  'selected_department': voucher.department})
