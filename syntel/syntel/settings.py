@@ -87,7 +87,12 @@ _raw_secret_key = (
     or ''
 ).strip()
 
-if not DEBUG and (_raw_secret_key in _INSECURE_SECRET_PLACEHOLDERS or _raw_secret_key.startswith('django-insecure-')):
+_is_build_collectstatic = 'collectstatic' in sys.argv
+if (
+    not DEBUG
+    and not _is_build_collectstatic
+    and (_raw_secret_key in _INSECURE_SECRET_PLACEHOLDERS or _raw_secret_key.startswith('django-insecure-'))
+):
     raise ImproperlyConfigured(
         'DJANGO_SECRET_KEY must be set to a strong non-default secret when DEBUG is False.'
     )
@@ -357,11 +362,12 @@ STORAGES = {
         'BACKEND': (
             'django.contrib.staticfiles.storage.StaticFilesStorage'
             if (DEBUG or _is_test_run)
-            else 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+            else 'whitenoise.storage.CompressedStaticFilesStorage'
         ),
     },
 }
 WHITENOISE_MANIFEST_STRICT = False
+WHITENOISE_USE_FINDERS = True
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.environ.get('MEDIA_ROOT', str(UPLOADS_DIR))
