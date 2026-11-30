@@ -176,6 +176,41 @@ def units_are_compatible(first, second):
     return False
 
 
+def _unit_obj_family(unit_obj):
+    """Canonical unit family from a ``Unit`` instance or unit name string."""
+    if unit_obj is None:
+        return None
+    if isinstance(unit_obj, str):
+        return _canonical_family(unit_obj)
+    return (
+        _canonical_family(getattr(unit_obj, 'name', ''))
+        or _canonical_family(getattr(unit_obj, 'symbol', ''))
+    )
+
+
+def unit_conversion_factor(from_unit, to_unit):
+    """Return ``(qty_factor, price_factor)`` for converting ``from_unit`` → ``to_unit``.
+
+    - ``kg`` → ``gram`` and ``liter`` → ``mil``: ``(Decimal('1000'), Decimal('0.001'))``
+    - ``gram`` → ``kg`` and ``mil`` → ``liter``: ``(Decimal('0.001'), Decimal('1000'))``
+    - Same family or incompatible/unknown units: ``(Decimal('1'), Decimal('1'))``
+    """
+    if not from_unit or not to_unit:
+        return Decimal('1'), Decimal('1')
+    from_pk = getattr(from_unit, 'pk', None)
+    to_pk = getattr(to_unit, 'pk', None)
+    if from_pk is not None and to_pk is not None and from_pk == to_pk:
+        return Decimal('1'), Decimal('1')
+
+    from_fam = _unit_obj_family(from_unit)
+    to_fam = _unit_obj_family(to_unit)
+    if (from_fam, to_fam) in (('kg', 'gram'), ('liter', 'mil')):
+        return _THOUSAND, Decimal('0.001')
+    if (from_fam, to_fam) in (('gram', 'kg'), ('mil', 'liter')):
+        return Decimal('0.001'), _THOUSAND
+    return Decimal('1'), Decimal('1')
+
+
 def normalize_package_price(amount, package_size, package_unit):
     """Price of one package → price per 1 smallest unit.
 

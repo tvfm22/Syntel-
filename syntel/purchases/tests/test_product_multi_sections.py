@@ -468,3 +468,102 @@ class ProductMultiSectionTests(TestCase):
         r_other = self.client.get(list_url, {'department': 'general_other'})
         self.assertContains(r_other, 'اسپری سالن عمومی')
         self.assertNotContains(r_other, 'فویل آلومینیومی')
+
+    def test_department_all_products_access_checkbox_and_filtering(self):
+        self.client.force_login(self.manager)
+        create_url = reverse('department_create', kwargs={'cafe_code': self.cafe.code})
+
+        # Form renders checkbox
+        r_form = self.client.get(create_url)
+        self.assertEqual(r_form.status_code, 200)
+        self.assertContains(r_form, 'name="has_all_products_access"')
+        self.assertContains(r_form, 'دسترسی به همه محصولات')
+
+        # Create department with has_all_products_access=on
+        r_create = self.client.post(create_url, {
+            'name': 'پشتیبانی کل',
+            'is_active': 'on',
+            'has_all_products_access': 'on',
+        })
+        self.assertEqual(r_create.status_code, 302)
+        dep_all = Department.objects.get(cafe=self.cafe, name='پشتیبانی کل')
+        self.assertTrue(dep_all.has_all_products_access)
+
+        # Department list shows badge
+        r_list = self.client.get(reverse('department_list', kwargs={'cafe_code': self.cafe.code}))
+        self.assertContains(r_list, 'پشتیبانی کل')
+        self.assertContains(r_list, 'دسترسی به همه محصولات')
+
+        # Products across different sections + other cafe + inactive + recipe-gated
+        cat_other_sec = Category.objects.create(name='تجهیزات', cafe=self.cafe, requires_recipe=False)
+        food_cat = Category.objects.create(name='غذا', cafe=self.cafe, requires_recipe=True)
+
+        p_kitchen = Product.objects.create(
+            name='چاقوی سرآشپز', category=self.cat, unit=self.unit, cafe=self.cafe,
+            usage_location='آشپزخانه', is_active=True, is_complete=True,
+        )
+        p_kitchen.departments.set([self.dep_kitchen])
+
+        p_bar = Product.objects.create(
+            name='شیکر بار', category=cat_other_sec, unit=self.unit, cafe=self.cafe,
+            usage_location='بار', is_active=True, is_complete=True,
+        )
+        p_bar.departments.set([self.dep_bar])
+
+        p_none = Product.objects.create(
+            name='کالای عمومی ویژه', category=self.cat, unit=self.unit, cafe=self.cafe,
+            usage_location='none', is_active=True, is_complete=True,
+        )
+        p_inactive = Product.objects.create(
+            name='کالای غیرفعال', category=self.cat, unit=self.unit, cafe=self.cafe,
+            usage_location='general', is_active=False, is_complete=True,
+        )
+        p_food_no_recipe = Product.objects.create(
+            name='ماده غذایی بدون رسپی', category=food_cat, unit=self.unit, cafe=self.cafe,
+            usage_location='general', is_active=True, is_complete=True,
+        )
+        Product.objects.create(
+            name='کالای کافه دیگر', cafe=self.other_cafe, unit=None,
+            usage_location='general', is_active=True, is_complete=True,
+        )
+
+        req_all = User.objects.create_user(
+            username='req_all_prods', password='testpass123', role='requester',
+            cafe=self.cafe, department=dep_all,
+        )
+        self.client.force_login(req_all)
+
+        cat_all_url = reverse(
+            'all_category_products_api',
+            kwargs={'cafe_code': self.cafe.code},
+        )
+        visible_names = {r['name'] for r in self.client.get(cat_all_url).json()['results']}
+        self.assertEqual(visible_names, {p_kitchen.name, p_bar.name, p_none.name})
+        self.assertNotIn(p_inactive.name, visible_names)
+        self.assertNotIn(p_food_no_recipe.name, visible_names)
+        self.assertNotIn('کالای کافه دیگر', visible_names)
+
+        # Mobile requester products endpoint also respects has_all_products_access
+        mob_url = reverse('mobile_api_requester_products', kwargs={'cafe_code': self.cafe.code})
+        mob_names = {r['name'] for r in self.client.get(mob_url).json()['products']}
+        self.assertEqual(mob_names, {p_kitchen.name, p_bar.name, p_none.name})
+
+        # Request form shows both non-food categories since requester can access products in both
+        req_form_resp = self.client.get(reverse('purchase_request', kwargs={'cafe_code': self.cafe.code}))
+        form_cat_ids = {c.id for c in req_form_resp.context['all_categories']}
+        self.assertIn(self.cat.id, form_cat_ids)
+        self.assertIn(cat_other_sec.id, form_cat_ids)
+
+        # Toggle off via department_update -> section restriction applies again
+        self.client.force_login(self.manager)
+        r_upd = self.client.post(
+            reverse('department_update', kwargs={'cafe_code': self.cafe.code, 'department_id': dep_all.id}),
+            {'name': 'پشتیبانی کل', 'is_active': 'on'},
+        )
+        self.assertEqual(r_upd.status_code, 302)
+        dep_all.refresh_from_db()
+        self.assertFalse(dep_all.has_all_products_access)
+
+        self.client.force_login(req_all)
+        visible_after = {r['name'] for r in self.client.get(cat_all_url).json()['results']}
+        self.assertEqual(visible_after, set())

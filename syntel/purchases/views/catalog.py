@@ -29,6 +29,7 @@ from decimal import Decimal
 from django.contrib import messages
 from django.db import IntegrityError
 from django.db import models
+from django.db import transaction
 from django.db.models import ProtectedError
 from django.http import Http404
 from django.http import HttpRequest
@@ -465,6 +466,7 @@ def product_update(request, product_id):
 
         cat_raw = (request.POST.get("category") or "").strip()
         unit_raw = (request.POST.get("unit") or "").strip()
+        old_unit = product.unit
         product.name = new_name
         if cat_raw.isdigit():
             product.category = Category.objects.filter(id=int(cat_raw), cafe=cafe).first() or product.category
@@ -478,17 +480,29 @@ def product_update(request, product_id):
             product.is_active = ("is_active" in request.POST)
         if not product.is_complete:
             product.is_complete = True
-        product.save()
-        if selected_depts is not None:
-            product.departments.set(selected_depts)
-        # قیمت واحد کوچک‌ترین واحد — هم‌گام با ماده اولیه منو (در صورت وجود)
-        _item, price_changed = _apply_product_price(product, request)
-        if _item is None:
-            from ..services.product_sync import sync_product
-            sync_product(product)
+        with transaction.atomic():
+            product.save()
+            if selected_depts is not None:
+                product.departments.set(selected_depts)
+            sync_counts = {}
+            if product.unit_id:
+                from ..services.inventory import sync_product_unit_on_inventory
+                sync_counts = sync_product_unit_on_inventory(
+                    product, old_unit=old_unit, new_unit=product.unit,
+                )
+            # قیمت واحد کوچک‌ترین واحد — هم‌گام با ماده اولیه منو (در صورت وجود)
+            _item, price_changed = _apply_product_price(product, request)
+            if _item is None:
+                from ..services.product_sync import sync_product
+                sync_product(product)
         if price_changed:
             _snapshot_costs_after_price_change(request, cafe, product.name)
         messages.success(request, 'محصول با موفقیت ویرایش شد.')
+        if sum(sync_counts.values()):
+            messages.info(
+                request,
+                f'واحد سوابق قبلی انبار و حواله‌ها برای «{product.name}» نیز به «{product.unit.name}» به‌روزرسانی شد.',
+            )
         return redirect("product_list", cafe_code=get_cafe_code(request) or 'local')
     return _render_product_form(request, product=product, mode='edit_product')
 
@@ -571,6 +585,8 @@ def _filter_products_for_user(products, user, cafe):
         if user_role == 'requester':
             dep = user.department
             if dep:
+                if getattr(dep, 'has_all_products_access', False):
+                    return products
                 dep_name = dep.name
                 old_key_map = {
                     'آشپزخانه': 'kitchen', 'بار': 'bar', 'کانتر': 'counter',

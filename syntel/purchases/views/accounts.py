@@ -284,6 +284,7 @@ def department_create(request):
         name = (request.POST.get("name") or "").strip()
         is_active = request.POST.get("is_active") == "on"
         is_recipe_department = request.POST.get("is_recipe_department") == "on"
+        has_all_products_access = request.POST.get("has_all_products_access") == "on"
         if not name:
             error = "نام بخش الزامی است"
         elif not cafe:
@@ -298,6 +299,7 @@ def department_create(request):
                     cafe=cafe,
                     is_active=is_active,
                     is_recipe_department=is_recipe_department,
+                    has_all_products_access=has_all_products_access,
                 )
                 return get_cafe_redirect_url("department_list", request)
     return render(request, "department_form.html", {"error": error, "cafe": cafe})
@@ -315,6 +317,7 @@ def department_update(request, department_id):
         name = (request.POST.get("name") or "").strip()
         is_active = request.POST.get("is_active") == "on"
         is_recipe_department = request.POST.get("is_recipe_department") == "on"
+        has_all_products_access = request.POST.get("has_all_products_access") == "on"
         if not name:
             error = "نام بخش الزامی است"
         else:
@@ -325,6 +328,7 @@ def department_update(request, department_id):
                 department.name = name
                 department.is_active = is_active
                 department.is_recipe_department = is_recipe_department
+                department.has_all_products_access = has_all_products_access
                 department.save()
                 return get_cafe_redirect_url("department_list", request)
     return render(request, "department_form.html", {"department": department, "error": error, "cafe": cafe})

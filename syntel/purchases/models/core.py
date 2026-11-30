@@ -127,6 +127,10 @@ class Department(models.Model):
         default=False, verbose_name='بخش دارای رسپی (آشپزخانه و بار)',
         help_text='اگر فعال باشد، این بخش جزو بخش‌های آشپزخانه و بار (دارای رسپی) محسوب می‌شود.',
     )
+    has_all_products_access = models.BooleanField(
+        default=False, verbose_name='دسترسی به همه محصولات',
+        help_text='اگر فعال باشد، کاربران این بخش بدون محدودیت بخش‌بندی به همهٔ محصولات دسترسی دارند.',
+    )
 
     def clean(self):
         """انبار مرتبط باید متعلق به همان کافهٔ بخش باشد"""

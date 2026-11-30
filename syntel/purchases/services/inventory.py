@@ -35,7 +35,7 @@ from __future__ import annotations
 import logging
 import uuid
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, models, transaction
@@ -44,13 +44,16 @@ from django.utils import timezone
 
 from purchases.models import (
     OfficerAssignment,
+    Product,
     PurchaseItem,
     StockItem,
+    StockRequestItem,
     StockTransaction,
     Warehouse,
     WarehouseVoucher,
     WarehouseVoucherItem,
 )
+from purchases.services.units import unit_conversion_factor
 
 logger = logging.getLogger(__name__)
 
@@ -931,3 +934,181 @@ def edit_finalized_voucher(
             stock_transactions=tuple(txs),
             changed_stock=bool(txs),
         )
+
+
+_Q2 = Decimal('0.01')
+_Q4 = Decimal('0.0001')
+
+
+def _scale_decimal_fields(obj, specs):
+    """Scale decimal attributes on ``obj`` according to ``(field_name, factor, quant)``."""
+    changed = []
+    for field_name, factor, quant in specs:
+        if factor == Decimal('1'):
+            continue
+        val = getattr(obj, field_name, None)
+        if val is None:
+            continue
+        setattr(obj, field_name, (Decimal(str(val)) * factor).quantize(quant, rounding=ROUND_HALF_UP))
+        changed.append(field_name)
+    return changed
+
+
+def sync_product_unit_on_inventory(product, *, old_unit=None, new_unit=None, models_map=None):
+    """همگام‌سازی واحد و مقادیرِ تمام سوابق قبلی انبار/حواله هنگام تغییر واحد محصول.
+
+    - موجودی‌های انبار (`StockItem`)، اقلام حواله‌ها (`WarehouseVoucherItem`)،
+      تراکنش‌های حرکت موجودی (`StockTransaction`) و اقلام تامین انبار (`StockRequestItem`)
+      مربوط به همین محصول و همین کافه به‌روز می‌شوند.
+    - برای واحدهای هم‌خانواده (کیلوگرم ↔ گرم و لیتر ↔ میل)، مقادیر نیز
+      به صورت خودکار ضرب/تقسیم بر ۱۰۰۰ می‌شوند (و قیمت واحدِ اقلام حواله برعکس).
+    - برای واحدهای غیرهم‌خانواده (مثل عدد ↔ بسته)، فقط واحد تغییر می‌کند و مقادیر
+      دست‌نخورده می‌مانند.
+    """
+    target_unit = new_unit or getattr(product, 'unit', None)
+    if product is None or product.pk is None or target_unit is None:
+        return {'stock_items': 0, 'voucher_items': 0, 'transactions': 0, 'stock_request_items': 0}
+
+    m_stock_item = (models_map or {}).get('StockItem', StockItem)
+    m_voucher_item = (models_map or {}).get('WarehouseVoucherItem', WarehouseVoucherItem)
+    m_tx = (models_map or {}).get('StockTransaction', StockTransaction)
+    m_req_item = (models_map or {}).get('StockRequestItem', StockRequestItem)
+
+    cafe_id = product.cafe_id
+    counts = {'stock_items': 0, 'voucher_items': 0, 'transactions': 0, 'stock_request_items': 0}
+
+    with transaction.atomic():
+        stock_qs = m_stock_item.objects.select_for_update().select_related('unit').filter(product=product)
+        if cafe_id is not None:
+            stock_qs = stock_qs.filter(Q(warehouse__cafe_id=cafe_id) | Q(warehouse__isnull=True))
+        stock_items = list(stock_qs.order_by('id'))
+
+        stock_old_units = {si.id: si.unit for si in stock_items}
+
+        for si in stock_items:
+            if si.unit_id == target_unit.id:
+                continue
+            qty_factor, _ = unit_conversion_factor(si.unit or old_unit, target_unit)
+            si.unit = target_unit
+            update_fields = ['unit', 'last_updated']
+            specs = [('quantity', qty_factor, _Q4)]
+            if si.min_quantity:
+                specs.append(('min_quantity', qty_factor, _Q2))
+            update_fields.extend(_scale_decimal_fields(si, specs))
+            si.save(update_fields=update_fields)
+            counts['stock_items'] += 1
+
+        vi_qs = (
+            m_voucher_item.objects.select_for_update()
+            .select_related('unit')
+            .filter(Q(product=product) | Q(stock_item__product=product))
+        )
+        if cafe_id is not None:
+            vi_qs = vi_qs.filter(voucher__cafe_id=cafe_id)
+        for vi in vi_qs.order_by('id'):
+            if vi.unit_id == target_unit.id:
+                continue
+            from_unit = vi.unit or stock_old_units.get(vi.stock_item_id) or old_unit
+            qty_factor, price_factor = unit_conversion_factor(from_unit, target_unit)
+            vi.unit = target_unit
+            update_fields = ['unit']
+            specs = [('base_quantity', qty_factor, _Q4)]
+            if vi.unit_price:
+                specs.append(('unit_price', price_factor, _Q2))
+            update_fields.extend(_scale_decimal_fields(vi, specs))
+            vi.save(update_fields=update_fields)
+            counts['voucher_items'] += 1
+
+        tx_qs = (
+            m_tx.objects.select_for_update()
+            .select_related('unit')
+            .filter(stock_item__product=product)
+        )
+        if cafe_id is not None:
+            tx_qs = tx_qs.filter(Q(stock_item__warehouse__cafe_id=cafe_id) | Q(stock_item__warehouse__isnull=True))
+        for tx in tx_qs.order_by('id'):
+            if tx.unit_id == target_unit.id:
+                continue
+            from_unit = tx.unit or stock_old_units.get(tx.stock_item_id) or old_unit
+            qty_factor, _ = unit_conversion_factor(from_unit, target_unit)
+            tx.unit = target_unit
+            update_fields = ['unit'] + _scale_decimal_fields(tx, [
+                ('quantity', qty_factor, _Q4),
+                ('previous_quantity', qty_factor, _Q4),
+                ('new_quantity', qty_factor, _Q4),
+            ])
+            tx.save(update_fields=update_fields)
+            counts['transactions'] += 1
+
+        sri_qs = (
+            m_req_item.objects.select_for_update()
+            .select_related('unit')
+            .filter(stock_item__product=product)
+        )
+        if cafe_id is not None:
+            sri_qs = sri_qs.filter(Q(stock_item__warehouse__cafe_id=cafe_id) | Q(stock_item__warehouse__isnull=True))
+        for sri in sri_qs.order_by('id'):
+            if sri.unit_id == target_unit.id:
+                continue
+            from_unit = sri.unit or stock_old_units.get(sri.stock_item_id) or old_unit
+            qty_factor, _ = unit_conversion_factor(from_unit, target_unit)
+            sri.unit = target_unit
+            update_fields = ['unit'] + _scale_decimal_fields(sri, [('quantity', qty_factor, _Q2)])
+            sri.save(update_fields=update_fields)
+            counts['stock_request_items'] += 1
+
+    total = sum(counts.values())
+    if total:
+        logger.info(
+            'واحد سوابق محصول «%s» (#%s) به «%s» همگام شد: %s',
+            product.name, product.pk, target_unit.name, counts,
+        )
+    return counts
+
+
+def sync_all_desynced_product_units(*, models_map=None):
+    """همگام‌سازی یکجای تمام محصولاتی که واحدشان قبلاً تغییر کرده ولی سوابق انبار/حواله ناهماهنگ مانده‌اند."""
+    m_product = (models_map or {}).get('Product', Product)
+    m_stock_item = (models_map or {}).get('StockItem', StockItem)
+    m_voucher_item = (models_map or {}).get('WarehouseVoucherItem', WarehouseVoucherItem)
+    m_tx = (models_map or {}).get('StockTransaction', StockTransaction)
+    m_req_item = (models_map or {}).get('StockRequestItem', StockRequestItem)
+
+    mismatch_pids = set(
+        m_stock_item.objects.filter(product__unit_id__isnull=False)
+        .filter(Q(unit_id__isnull=True) | ~Q(unit_id=models.F('product__unit_id')))
+        .values_list('product_id', flat=True)
+    )
+    mismatch_pids.update(
+        m_voucher_item.objects.filter(product__unit_id__isnull=False)
+        .filter(Q(unit_id__isnull=True) | ~Q(unit_id=models.F('product__unit_id')))
+        .values_list('product_id', flat=True)
+    )
+    mismatch_pids.update(
+        m_voucher_item.objects.filter(product_id__isnull=True, stock_item__product__unit_id__isnull=False)
+        .filter(Q(unit_id__isnull=True) | ~Q(unit_id=models.F('stock_item__product__unit_id')))
+        .values_list('stock_item__product_id', flat=True)
+    )
+    mismatch_pids.update(
+        m_tx.objects.filter(stock_item__product__unit_id__isnull=False)
+        .filter(Q(unit_id__isnull=True) | ~Q(unit_id=models.F('stock_item__product__unit_id')))
+        .values_list('stock_item__product_id', flat=True)
+    )
+    mismatch_pids.update(
+        m_req_item.objects.filter(stock_item__product__unit_id__isnull=False)
+        .filter(Q(unit_id__isnull=True) | ~Q(unit_id=models.F('stock_item__product__unit_id')))
+        .values_list('stock_item__product_id', flat=True)
+    )
+    mismatch_pids.discard(None)
+
+    totals = {'products': 0, 'stock_items': 0, 'voucher_items': 0, 'transactions': 0, 'stock_request_items': 0}
+    if not mismatch_pids:
+        return totals
+
+    for product in m_product.objects.select_related('unit').filter(id__in=sorted(mismatch_pids)).order_by('id'):
+        res = sync_product_unit_on_inventory(product, new_unit=product.unit, models_map=models_map)
+        if sum(res.values()):
+            totals['products'] += 1
+            for k, v in res.items():
+                totals[k] += v
+    return totals
