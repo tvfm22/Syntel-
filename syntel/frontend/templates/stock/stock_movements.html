@@ -2,6 +2,8 @@
 {% load static custom_filters %}
 
 {% block title %}سوابق حرکت موجودی - Kuker{% endblock %}
+{% block mobile_title %}سوابق حرکت کالا{% endblock %}
+{% block mobile_back_url %}{% url 'stock_list' cafe_code=cafe_code %}{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/jalali_date_group.css' %}">
@@ -82,9 +84,51 @@
         </div>
     </form>
 
-    <!-- جدول -->
+    <!-- لیست موبایل + جدول -->
+    <div class="ui-mobile-list">
+        {% for tx in page_obj %}
+        <article class="ui-mcard">
+            <div class="ui-mcard-head">
+                <div>
+                    <div class="ui-mcard-title">{{ tx.stock_item.product.name }}</div>
+                    <div class="ui-mcard-sub">{{ tx.stock_item.warehouse.name }} · {{ tx.created_at|jalali_datetime }}</div>
+                </div>
+                <span class="ui-pill {% if tx.transaction_type == 'in' %}is-ok{% elif tx.transaction_type == 'out' %}is-danger{% elif tx.transaction_type == 'adjustment' %}is-accent{% else %}is-muted{% endif %}">
+                    {{ tx_types|get_item:tx.transaction_type }}
+                </span>
+            </div>
+            <div class="ui-mcard-grid">
+                <div class="ui-mcard-kv">
+                    <span class="ui-mcard-k">مقدار</span>
+                    <span class="ui-mcard-v ui-num">{{ tx.quantity|qty_comma }} {{ tx.unit.name|default:'' }}</span>
+                </div>
+                <div class="ui-mcard-kv">
+                    <span class="ui-mcard-k">قبل ← بعد</span>
+                    <span class="ui-mcard-v ui-num">{{ tx.previous_quantity|qty_comma }} ← {{ tx.new_quantity|qty_comma }}</span>
+                </div>
+            </div>
+            {% if tx.voucher %}
+            <div class="ui-mcard-foot">
+                <div class="ui-mcard-actions">
+                    <a href="{% url 'voucher_detail' cafe_code=cafe_code voucher_id=tx.voucher_id %}" class="ui-btn ui-btn-ghost">
+                        <span class="mono">{{ tx.voucher.voucher_number }}</span> — {{ voucher_types|get_item:tx.voucher.voucher_type }}
+                    </a>
+                </div>
+            </div>
+            {% endif %}
+        </article>
+        {% empty %}
+        <div class="ui-card">
+            <div class="ui-empty">
+                <i class="fas fa-chart-line"></i>
+                <div style="color:var(--text-primary);font-size:0.96rem;font-weight:800;">حرکتی یافت نشد</div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
     <section class="ui-table-card">
-        <div class="ui-table-scroll">
+        <div class="ui-table-scroll ui-desktop-table">
             <table class="ui-table">
                 <thead>
                     <tr>

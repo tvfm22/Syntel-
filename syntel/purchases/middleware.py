@@ -42,6 +42,9 @@ class CafeMiddleware:
         "/accounts/login/",
         "/api/mobile/",
         "/backup/drive/callback/",
+        "/manifest.webmanifest",
+        "/sw.js",
+        "/offline/",
     ]
 
     # Role هایی که باید کافه انتخاب کنند

@@ -1,0 +1,212 @@
+{% if user.is_authenticated and cafe_code %}
+{% with url_name=request.resolver_match.url_name|default:'' %}
+<nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="ناوبری سریع موبایل">
+    <div class="mobile-bottom-nav-inner">
+
+        {% if user.is_superuser or user.role == 'admin' %}
+        <a href="{% url 'finance_dashboard' cafe_code=cafe_code %}"
+           class="mobile-bnav-item{% if url_name == 'finance_dashboard' or url_name == 'management_dashboard' %} is-active{% endif %}"
+           {% if url_name == 'finance_dashboard' or url_name == 'management_dashboard' %}aria-current="page"{% endif %}>
+            <span class="mobile-bnav-icon-wrap"><i class="fas fa-chart-bar" aria-hidden="true"></i></span>
+            <span class="mobile-bnav-label">داشبورد</span>
+        </a>
+        <a href="{% url 'invoices_list' cafe_code=cafe_code %}?type=store"
+           class="mobile-bnav-item{% if url_name == 'invoices_list' or url_name == 'all_invoices_list' or url_name == 'invoice_detail' or url_name == 'invoice_register' %} is-active{% endif %}"
+           {% if url_name == 'invoices_list' or url_name == 'all_invoices_list' or url_name == 'invoice_detail' or url_name == 'invoice_register' %}aria-current="page"{% endif %}>
+            <span class="mobile-bnav-icon-wrap"><i class="fas fa-file-invoice" aria-hidden="true"></i></span>
+            <span class="mobile-bnav-label">فاکتورها</span>
+        </a>
+        <a href="{% url 'debt_list' cafe_code=cafe_code %}"
+           class="mobile-bnav-item{% if url_name == 'debt_list' or url_name == 'payment_list' or url_name == 'mobile_debt_dashboard' %} is-active{% endif %}"
+           {% if url_name == 'debt_list' or url_name == 'payment_list' or url_name == 'mobile_debt_dashboard' %}aria-current="page"{% endif %}>
+            <span class="mobile-bnav-icon-wrap"><i class="fas fa-money-bill-wave" aria-hidden="true"></i></span>
+            <span class="mobile-bnav-label">پرداخت/بدهی</span>
+        </a>
+        <a href="{% url 'stock_list' cafe_code=cafe_code %}"
+           class="mobile-bnav-item{% if url_name == 'stock_list' or url_name == 'product_list' or url_name == 'warehouse_management' or url_name == 'voucher_list' or url_name == 'stock_movements' %} is-active{% endif %}"
+           {% if url_name == 'stock_list' or url_name == 'product_list' or url_name == 'warehouse_management' or url_name == 'voucher_list' or url_name == 'stock_movements' %}aria-current="page"{% endif %}>
+            <span class="mobile-bnav-icon-wrap"><i class="fas fa-boxes" aria-hidden="true"></i></span>
+            <span class="mobile-bnav-label">انبار و کالا</span>
+        </a>
+
+        {% elif user.role == 'manager' or user.role == 'ceo' %}
+        <a href="{% url 'management_dashboard' cafe_code=cafe_code %}"
+           class="mobile-bnav-item{% if url_name == 'management_dashboard' or url_name == 'finance_dashboard' %} is-active{% endif %}"
+           {% if url_name == 'management_dashboard' or url_name == 'finance_dashboard' %}aria-current="page"{% endif %}>
+            <span class="mobile-bnav-icon-wrap"><i class="fas fa-chart-bar" aria-hidden="true"></i></span>
+            <span class="mobile-bnav-label">داشبورد</span>
+        </a>
+        <a href="{% url 'all_departments_requests' cafe_code=cafe_code %}"
+           class="mobile-bnav-item{% if url_name == 'all_departments_requests' or url_name == 'manager_pending_requests' or url_name == 'purchase_orders_status' or url_name == 'purchase_orders_list' %} is-active{% endif %}"
+           {% if url_name == 'all_departments_requests' or url_name == 'manager_pending_requests' or url_name == 'purchase_orders_status' or url_name == 'purchase_orders_list' %}aria-current="page"{% endif %}>
+            <span class="mobile-bnav-icon-wrap"><i class="fas fa-clipboard-check" aria-hidden="true"></i></span>
+            <span class="mobile-bnav-label">درخواست کالا</span>
+        </a>
+        <a href="{% url 'ceo_debt_payments' cafe_code=cafe_code %}"
+           class="mobile-bnav-item{% if url_name == 'ceo_debt_payments' or url_name == 'debt_pay' or url_name == 'mobile_debt_dashboard' %} is-active{% endif %}"
+           {% if url_name == 'ceo_debt_payments' or url_name == 'debt_pay' or url_name == 'mobile_debt_dashboard' %}aria-current="page"{% endif %}>
+            <span class="mobile-bnav-icon-wrap"><i class="fas fa-hand-holding-usd" aria-hidden="true"></i></span>
+            <span class="mobile-bnav-label">بدهی‌ها</span>
+        </a>
+        <a href="{% url 'analytics_dashboard' cafe_code=cafe_code %}"
+           class="mobile-bnav-item{% if url_name == 'analytics_dashboard' or url_name == 'analytics_line_chart' or url_name == 'analytics_price_monitor' or url_name == 'purchase_category_analysis' %} is-active{% endif %}"
+           {% if url_name == 'analytics_dashboard' or url_name == 'analytics_line_chart' or url_name == 'analytics_price_monitor' or url_name == 'purchase_category_analysis' %}aria-current="page"{% endif %}>
+            <span class="mobile-bnav-icon-wrap"><i class="fas fa-chart-pie" aria-hidden="true"></i></span>
+            <span class="mobile-bnav-label">تحلیل‌ها</span>
+        </a>
+
+        {% elif user.role == 'finance_manager' %}
+        <a href="{% url 'finance_manager_dashboard' cafe_code=cafe_code %}"
+           class="mobile-bnav-item{% if url_name == 'finance_manager_dashboard' or url_name == 'finance_dashboard' %} is-active{% endif %}"
+           {% if url_name == 'finance_manager_dashboard' or url_name == 'finance_dashboard' %}aria-current="page"{% endif %}>
+            <span class="mobile-bnav-icon-wrap"><i class="fas fa-wallet" aria-hidden="true"></i></span>
+            <span class="mobile-bnav-label">داشبورد</span>
+        </a>
+        <a href="{% url 'invoices_list' cafe_code=cafe_code %}"
+           class="mobile-bnav-item{% if url_name == 'invoices_list' or url_name == 'all_invoices_list' or url_name == 'invoice_detail' or url_name == 'finance_manager_edited_invoices' %} is-active{% endif %}"
+           {% if url_name == 'invoices_list' or url_name == 'all_invoices_list' or url_name == 'invoice_detail' or url_name == 'finance_manager_edited_invoices' %}aria-current="page"{% endif %}>
+            <span class="mobile-bnav-icon-wrap"><i class="fas fa-file-invoice" aria-hidden="true"></i></span>
+            <span class="mobile-bnav-label">فاکتورها</span>
+        </a>
+        <a href="{% url 'payment_list' cafe_code=cafe_code %}"
+           class="mobile-bnav-item{% if url_name == 'payment_list' or url_name == 'payment_detail' or url_name == 'payment_create' %} is-active{% endif %}"
+           {% if url_name == 'payment_list' or url_name == 'payment_detail' or url_name == 'payment_create' %}aria-current="page"{% endif %}>
+            <span class="mobile-bnav-icon-wrap"><i class="fas fa-credit-card" aria-hidden="true"></i></span>
+            <span class="mobile-bnav-label">پرداخت/بدهی</span>
+        </a>
+        <a href="{% url 'stock_movements' cafe_code=cafe_code %}"
+           class="mobile-bnav-item{% if url_name == 'stock_movements' or url_name == 'voucher_list' or url_name == 'stock_by_category' %} is-active{% endif %}"
+           {% if url_name == 'stock_movements' or url_name == 'voucher_list' or url_name == 'stock_by_category' %}aria-current="page"{% endif %}>
+            <span class="mobile-bnav-icon-wrap"><i class="fas fa-boxes" aria-hidden="true"></i></span>
+            <span class="mobile-bnav-label">انبار و کالا</span>
+        </a>
+
+        {% elif user.role == 'accounting' %}
+        <a href="{% url 'finance_dashboard' cafe_code=cafe_code %}"
+           class="mobile-bnav-item{% if url_name == 'finance_dashboard' %} is-active{% endif %}"
+           {% if url_name == 'finance_dashboard' %}aria-current="page"{% endif %}>
+            <span class="mobile-bnav-icon-wrap"><i class="fas fa-wallet" aria-hidden="true"></i></span>
+            <span class="mobile-bnav-label">داشبورد</span>
+        </a>
+        <a href="{% url 'purchase_orders_list' cafe_code=cafe_code %}"
+           class="mobile-bnav-item{% if url_name == 'purchase_orders_list' or url_name == 'purchase_order_detail' %} is-active{% endif %}"
+           {% if url_name == 'purchase_orders_list' or url_name == 'purchase_order_detail' %}aria-current="page"{% endif %}>
+            <span class="mobile-bnav-icon-wrap"><i class="fas fa-file-invoice" aria-hidden="true"></i></span>
+            <span class="mobile-bnav-label">سفارش‌ها</span>
+        </a>
+        <a href="{% url 'voucher_list' cafe_code=cafe_code %}"
+           class="mobile-bnav-item{% if url_name == 'voucher_list' or url_name == 'voucher_detail' %} is-active{% endif %}"
+           {% if url_name == 'voucher_list' or url_name == 'voucher_detail' %}aria-current="page"{% endif %}>
+            <span class="mobile-bnav-icon-wrap"><i class="fas fa-receipt" aria-hidden="true"></i></span>
+            <span class="mobile-bnav-label">حواله‌ها</span>
+        </a>
+        <a href="{% url 'stock_movements' cafe_code=cafe_code %}"
+           class="mobile-bnav-item{% if url_name == 'stock_movements' or url_name == 'stock_by_category' %} is-active{% endif %}"
+           {% if url_name == 'stock_movements' or url_name == 'stock_by_category' %}aria-current="page"{% endif %}>
+            <span class="mobile-bnav-icon-wrap"><i class="fas fa-boxes" aria-hidden="true"></i></span>
+            <span class="mobile-bnav-label">انبار و کالا</span>
+        </a>
+
+        {% elif user.role == 'warehouse' %}
+        <a href="{% url 'warehouse_officer_dashboard' cafe_code=cafe_code %}"
+           class="mobile-bnav-item{% if url_name == 'warehouse_officer_dashboard' or url_name == 'warehouse_dashboard' %} is-active{% endif %}"
+           {% if url_name == 'warehouse_officer_dashboard' or url_name == 'warehouse_dashboard' %}aria-current="page"{% endif %}>
+            <span class="mobile-bnav-icon-wrap"><i class="fas fa-clipboard-list" aria-hidden="true"></i></span>
+            <span class="mobile-bnav-label">تامین انبار</span>
+        </a>
+        <a href="{% url 'warehouse_my_purchases' cafe_code=cafe_code %}"
+           class="mobile-bnav-item{% if url_name == 'warehouse_my_purchases' or url_name == 'warehouse_my_purchases_history' or url_name == 'warehouse_purchase_draft' or url_name == 'purchase_orders_status' %} is-active{% endif %}"
+           {% if url_name == 'warehouse_my_purchases' or url_name == 'warehouse_my_purchases_history' or url_name == 'warehouse_purchase_draft' or url_name == 'purchase_orders_status' %}aria-current="page"{% endif %}>
+            <span class="mobile-bnav-icon-wrap"><i class="fas fa-shopping-basket" aria-hidden="true"></i></span>
+            <span class="mobile-bnav-label">خریدها</span>
+        </a>
+        <a href="{% url 'stock_list' cafe_code=cafe_code %}"
+           class="mobile-bnav-item{% if url_name == 'stock_list' or url_name == 'stock_transactions' or url_name == 'stock_movements' or url_name == 'stock_by_category' or url_name == 'stock_category_items' %} is-active{% endif %}"
+           {% if url_name == 'stock_list' or url_name == 'stock_transactions' or url_name == 'stock_movements' or url_name == 'stock_by_category' or url_name == 'stock_category_items' %}aria-current="page"{% endif %}>
+            <span class="mobile-bnav-icon-wrap"><i class="fas fa-boxes" aria-hidden="true"></i></span>
+            <span class="mobile-bnav-label">موجودی</span>
+        </a>
+        <a href="{% url 'voucher_list' cafe_code=cafe_code %}"
+           class="mobile-bnav-item{% if url_name == 'voucher_list' or url_name == 'voucher_create' or url_name == 'voucher_detail' or url_name == 'voucher_edit' %} is-active{% endif %}"
+           {% if url_name == 'voucher_list' or url_name == 'voucher_create' or url_name == 'voucher_detail' or url_name == 'voucher_edit' %}aria-current="page"{% endif %}>
+            <span class="mobile-bnav-icon-wrap"><i class="fas fa-file-invoice" aria-hidden="true"></i></span>
+            <span class="mobile-bnav-label">حواله‌ها</span>
+        </a>
+
+        {% elif user.role == 'purchasing' %}
+        <a href="{% url 'purchase_officer_dashboard' cafe_code=cafe_code %}"
+           class="mobile-bnav-item{% if url_name == 'purchase_officer_dashboard' or url_name == 'purchasing_dashboard' %} is-active{% endif %}"
+           {% if url_name == 'purchase_officer_dashboard' or url_name == 'purchasing_dashboard' %}aria-current="page"{% endif %}>
+            <span class="mobile-bnav-icon-wrap"><i class="fas fa-shopping-basket" aria-hidden="true"></i></span>
+            <span class="mobile-bnav-label">لیست خرید من</span>
+        </a>
+        <a href="{% url 'purchase_officer_history' cafe_code=cafe_code %}"
+           class="mobile-bnav-item{% if url_name == 'purchase_officer_history' %} is-active{% endif %}"
+           {% if url_name == 'purchase_officer_history' %}aria-current="page"{% endif %}>
+            <span class="mobile-bnav-icon-wrap"><i class="fas fa-history" aria-hidden="true"></i></span>
+            <span class="mobile-bnav-label">سوابق خرید</span>
+        </a>
+
+        {% elif user.role == 'kitchen' or user.role == 'bar' or user.role == 'counter' or user.role == 'cashier' or user.role == 'facilities' or user.role == 'requester' or user.role == 'store' %}
+        {% if user.role == 'store' %}
+        <a href="{% url 'dashboard' cafe_code=cafe_code %}"
+           class="mobile-bnav-item{% if url_name == 'dashboard' %} is-active{% endif %}"
+           {% if url_name == 'dashboard' %}aria-current="page"{% endif %}>
+        {% else %}
+        <a href="{% url 'mobile_dashboard' cafe_code=cafe_code %}"
+           class="mobile-bnav-item{% if url_name == 'mobile_dashboard' %} is-active{% endif %}"
+           {% if url_name == 'mobile_dashboard' %}aria-current="page"{% endif %}>
+        {% endif %}
+            <span class="mobile-bnav-icon-wrap"><i class="fas fa-house" aria-hidden="true"></i></span>
+            <span class="mobile-bnav-label">خانه</span>
+        </a>
+        <a href="{% url 'purchase_requests_list' cafe_code=cafe_code %}"
+           class="mobile-bnav-item{% if url_name == 'purchase_requests_list' or url_name == 'purchase_request_detail' or url_name == 'edit_my_request' or url_name == 'warehouse_requests_list' %} is-active{% endif %}"
+           {% if url_name == 'purchase_requests_list' or url_name == 'purchase_request_detail' or url_name == 'edit_my_request' or url_name == 'warehouse_requests_list' %}aria-current="page"{% endif %}>
+            <span class="mobile-bnav-icon-wrap"><i class="fas fa-clipboard-list" aria-hidden="true"></i></span>
+            <span class="mobile-bnav-label">درخواست‌ها</span>
+        </a>
+        <a href="{% url 'purchase_request' cafe_code=cafe_code %}"
+           class="mobile-bnav-item is-primary-fab{% if url_name == 'purchase_request' or url_name == 'warehouse_request_form' %} is-active{% endif %}"
+           {% if url_name == 'purchase_request' or url_name == 'warehouse_request_form' %}aria-current="page"{% endif %}>
+            <span class="mobile-bnav-icon-wrap"><i class="fas fa-plus" aria-hidden="true"></i></span>
+            <span class="mobile-bnav-label">ثبت درخواست</span>
+        </a>
+        <a href="{% url 'my_received_items' cafe_code=cafe_code %}"
+           class="mobile-bnav-item{% if url_name == 'my_received_items' %} is-active{% endif %}"
+           {% if url_name == 'my_received_items' %}aria-current="page"{% endif %}>
+            <span class="mobile-bnav-icon-wrap">
+                <i class="fas fa-box-open" aria-hidden="true"></i>
+                {% if received_pending_count %}
+                <span class="mobile-bnav-badge" aria-label="{{ received_pending_count }} قلم در انتظار تایید دریافت">{{ received_pending_count }}</span>
+                {% elif mobile_pending_received_count %}
+                <span class="mobile-bnav-badge" aria-label="{{ mobile_pending_received_count }} قلم در انتظار تایید دریافت">{{ mobile_pending_received_count }}</span>
+                {% endif %}
+            </span>
+            <span class="mobile-bnav-label">دریافتی‌ها</span>
+        </a>
+
+        {% else %}
+        <a href="{% url 'dashboard' cafe_code=cafe_code %}"
+           class="mobile-bnav-item{% if url_name == 'dashboard' %} is-active{% endif %}"
+           {% if url_name == 'dashboard' %}aria-current="page"{% endif %}>
+            <span class="mobile-bnav-icon-wrap"><i class="fas fa-house" aria-hidden="true"></i></span>
+            <span class="mobile-bnav-label">داشبورد</span>
+        </a>
+        {% endif %}
+
+        <button type="button"
+                class="mobile-bnav-item mobile-bnav-more"
+                data-mobile-drawer-toggle
+                onclick="toggleSidebar()"
+                aria-controls="sidebar"
+                aria-expanded="false"
+                aria-label="بیشتر و منو">
+            <span class="mobile-bnav-icon-wrap"><i class="fas fa-bars" aria-hidden="true"></i></span>
+            <span class="mobile-bnav-label">بیشتر</span>
+        </button>
+
+    </div>
+</nav>
+{% endwith %}
+{% endif %}

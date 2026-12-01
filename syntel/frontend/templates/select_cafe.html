@@ -3,13 +3,25 @@
 <html lang="fa" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    {% include 'includes/pwa_head.html' %}
     <title>انتخاب کافه - Kuker</title>
-    
-    <!-- Vazir Font -->
+
+    <!-- Vazir Font & Icons -->
     <link href="{% static 'fonts/vazir-font.css' %}" rel="stylesheet" type="text/css" />
-    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <script src="{% static 'js/pwa.js' %}" defer></script>
+
     <style>
+        :root {
+            --primary: #8B5CF6;
+            --primary-dark: #7C3AED;
+            --primary-soft: rgba(139, 92, 246, 0.12);
+            --bg-page: #F4F6FB;
+            --bg-card: #FFFFFF;
+            --text-primary: #0F172A;
+            --text-secondary: #64748B;
+            --border-default: #E2E8F0;
+        }
         * {
             margin: 0;
             padding: 0;
@@ -17,150 +29,175 @@
         }
         body {
             font-family: 'Vazir', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: #f8fafc;
-            min-height: 100vh;
-            padding: 20px;
+            background: var(--bg-page);
+            min-height: 100dvh;
+            padding: max(20px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(24px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
             display: flex;
             align-items: center;
             justify-content: center;
+            color: var(--text-primary);
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
         }
         .container {
-            max-width: 800px;
+            max-width: 760px;
             width: 100%;
-            background: white;
-            padding: 50px 40px;
-            border-radius: 12px;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            background: var(--bg-card);
+            padding: 36px 28px;
+            border-radius: 20px;
+            border: 1px solid var(--border-default);
+            box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
         }
         .header {
             text-align: center;
-            margin-bottom: 50px;
+            margin-bottom: 24px;
         }
         .header h1 {
-            color: #1a202c;
-            font-size: 28px;
-            font-weight: 600;
-            margin-bottom: 8px;
+            color: var(--text-primary);
+            font-size: 24px;
+            font-weight: 800;
+            margin-bottom: 6px;
         }
         .header p {
-            color: #718096;
-            font-size: 16px;
+            color: var(--text-secondary);
+            font-size: 14px;
         }
         .user-info {
-            background: #f7fafc;
-            padding: 20px;
-            border-radius: 8px;
-            margin-bottom: 40px;
+            background: #F8FAFC;
+            padding: 14px 18px;
+            border-radius: 12px;
+            margin-bottom: 24px;
             text-align: center;
-            color: #2d3748;
-            border: 1px solid #e2e8f0;
+            color: var(--text-primary);
+            border: 1px solid var(--border-default);
+            font-size: 14px;
         }
         .user-info span {
-            font-weight: 500;
+            font-weight: 700;
+            color: var(--primary-dark);
         }
         .cafes-list {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-            gap: 24px;
-            margin-bottom: 40px;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 14px;
+            margin-bottom: 28px;
         }
         .cafe-card {
-            background: white;
-            border: 1px solid #e2e8f0;
-            border-radius: 12px;
-            padding: 32px 24px;
+            background: var(--bg-card);
+            border: 1.5px solid var(--border-default);
+            border-radius: 16px;
+            padding: 20px 18px;
             text-align: center;
             cursor: pointer;
-            transition: all 0.2s ease;
+            transition: all 0.18s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
         }
         .cafe-card:hover {
-            border-color: #667eea;
-            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.1);
+            border-color: var(--primary);
+            box-shadow: 0 8px 20px rgba(139, 92, 246, 0.12);
+        }
+        .cafe-card:active {
+            transform: scale(0.985);
         }
         .cafe-icon {
-            width: 60px;
-            height: 60px;
-            background: #667eea;
-            border-radius: 50%;
+            width: 52px;
+            height: 52px;
+            background: var(--primary-soft);
+            color: var(--primary-dark);
+            border-radius: 14px;
             display: flex;
             align-items: center;
             justify-content: center;
-            margin: 0 auto 20px;
-        }
-        .cafe-icon svg {
-            width: 28px;
-            height: 28px;
-            fill: white;
+            font-size: 22px;
         }
         .cafe-card h2 {
-            color: #1a202c;
-            font-size: 20px;
-            font-weight: 500;
-            margin-bottom: 8px;
+            color: var(--text-primary);
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 4px;
         }
         .cafe-card p {
-            color: #718096;
-            font-size: 14px;
-            margin-bottom: 24px;
+            color: var(--text-secondary);
+            font-size: 13px;
             line-height: 1.5;
         }
         .cafe-btn {
-            background: #667eea;
-            color: white;
+            background: var(--primary);
+            color: #FFFFFF;
             border: none;
-            padding: 12px 24px;
-            border-radius: 8px;
+            min-height: 46px;
+            padding: 10px 20px;
+            border-radius: 12px;
             font-family: 'Vazir', sans-serif;
             font-size: 14px;
-            font-weight: 500;
+            font-weight: 600;
             cursor: pointer;
             width: 100%;
-            transition: background-color 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: background-color 0.18s ease;
         }
         .cafe-btn:hover {
-            background: #5a67d8;
+            background: var(--primary-dark);
         }
         .logout-link {
-            color: #e53e3e;
+            color: #DC2626;
             text-decoration: none;
-            display: inline-block;
-            margin-top: 30px;
-            padding: 10px 20px;
-            border: 1px solid #e53e3e;
-            border-radius: 8px;
-            font-weight: 500;
-            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            min-height: 44px;
+            padding: 10px 22px;
+            border: 1px solid #FECACA;
+            background: #FEF2F2;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 14px;
+            transition: all 0.18s ease;
         }
         .logout-link:hover {
-            background: #e53e3e;
-            color: white;
+            background: #DC2626;
+            color: #FFFFFF;
         }
         .error-message {
-            background: #fed7d7;
-            color: #c53030;
-            padding: 16px;
-            border-radius: 8px;
-            margin-bottom: 30px;
-            border: 1px solid #feb2b2;
+            background: #FEF2F2;
+            color: #991B1B;
+            padding: 14px 16px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            border: 1px solid #FECACA;
+            font-size: 14px;
         }
-        
-        /* Responsive Design */
-        @media (max-width: 768px) {
+
+        @media (max-width: 640px) {
             body {
-                padding: 15px;
+                padding: 0;
+                background: var(--bg-card);
+                align-items: stretch;
             }
             .container {
-                padding: 30px 20px;
+                border-radius: 0;
+                border: none;
+                box-shadow: none;
+                min-height: 100dvh;
+                padding: calc(28px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px));
             }
             .header h1 {
-                font-size: 24px;
+                font-size: 21px;
             }
             .cafes-list {
                 grid-template-columns: 1fr;
-                gap: 20px;
+                gap: 12px;
             }
             .cafe-card {
-                padding: 24px 20px;
+                padding: 18px 16px;
             }
         }
     </style>
@@ -171,12 +208,12 @@
             <h1>سیستم مدیریت خرید</h1>
             <p>لطفاً کافه مورد نظر خود را انتخاب کنید</p>
         </div>
-        
+
         <div class="user-info">
             خوش آمدید، <span>{{ user.get_full_name|default:user.username }}</span>
             ({{ user.get_role_display }})
         </div>
-        
+
         {% if messages %}
         <div class="error-message">
             {% for message in messages %}
@@ -184,7 +221,7 @@
             {% endfor %}
         </div>
         {% endif %}
-        
+
         <div class="cafes-list">
             {% for cafe in cafes %}
             <form method="post" class="cafe-card-form">
@@ -193,18 +230,19 @@
                 <div class="cafe-card" onclick="this.closest('form').submit();">
                     <div class="cafe-icon">
                         {% if cafe.code == 'local' %}
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white">
-                            <path d="M2 21v-2h20v2H2zm2-4a5 5 0 01-2-4V7h14v6a5 5 0 01-2 4v0H4zm1-9v5a4 4 0 004 4h4a4 4 0 004-4V8H5zm13-1h3a2 2 0 012 2v2a2 2 0 01-2 2h-3V7z"/>
-                        </svg>
+                        <i class="fas fa-mug-hot"></i>
                         {% else %}
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white">
-                            <path d="M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4z"/>
-                        </svg>
+                        <i class="fas fa-utensils"></i>
                         {% endif %}
                     </div>
-                    <h2>{{ cafe.name }}</h2>
-                    <p>{{ cafe.address|default:"آدرس ثبت نشده" }}</p>
-                    <button type="submit" class="cafe-btn">ورود به این کافه</button>
+                    <div>
+                        <h2>{{ cafe.name }}</h2>
+                        <p>{{ cafe.address|default:"آدرس ثبت نشده" }}</p>
+                    </div>
+                    <button type="submit" class="cafe-btn">
+                        <span>ورود به این کافه</span>
+                        <i class="fas fa-chevron-left"></i>
+                    </button>
                 </div>
             </form>
             {% empty %}
@@ -214,12 +252,13 @@
             </div>
             {% endfor %}
         </div>
-        
+
         <div style="text-align: center;">
-            <a href="{% url 'logout' %}" class="logout-link">خروج از سیستم</a>
+            <a href="{% url 'logout' %}" class="logout-link" data-pwa-clear-cache>
+                <i class="fas fa-sign-out-alt"></i>
+                <span>خروج از سیستم</span>
+            </a>
         </div>
     </div>
 </body>
 </html>
-
-

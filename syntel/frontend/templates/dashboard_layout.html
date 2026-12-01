@@ -2,15 +2,20 @@
 <html lang="fa" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    {% include 'includes/pwa_head.html' %}
     <title>{% block title %}سیستم مدیریت خرید - Kuker{% endblock %}</title>
 
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="{% static 'fonts/vazir/Vazir-Regular.woff2' %}">
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="{% static 'fonts/vazir/Vazir-Bold.woff2' %}">
     <link href="{% static 'fonts/vazir-font.css' %}" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'vendor/fontawesome/css/all.min.css' %}">
     <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
 
-    <link rel="stylesheet" href="{% static 'css/dashboard_layout.css' %}?v=20261128c">
-    <link rel="stylesheet" href="{% static 'css/ui_system.css' %}?v=20261127a">
+    <link rel="stylesheet" href="{% static 'css/dashboard_layout.css' %}?v=20261201b">
+    <link rel="stylesheet" href="{% static 'css/ui_system.css' %}?v=20261201b">
+    <link rel="stylesheet" href="{% static 'css/mobile_app.css' %}?v=20261201b">
+    <script src="{% static 'js/pwa.js' %}?v=20261201b" defer></script>
+    <script src="{% static 'js/mobile_ui.js' %}?v=20261201b" defer></script>
     {% comment %}
         بلوک extra_css عمداً بیرون از عنصر style بالا است؛ قالب‌های صفحه خودشان
         عنصر style را می‌آورند. اگر این بلوک داخل آن بماند، دو عنصر style تودرتو
@@ -20,31 +25,47 @@
 </head>
 <body>
     {% if user.is_authenticated %}
-    <!-- Mobile Top Bar — برای همه کاربران فقط نوشته Kuker + دکمه منوی همبرگری؛
-         نام کافه و تغییر کافه در سایدبار (منوی همبرگری) هستند -->
+    <!-- Mobile App Bar (< 1024px) -->
     <header class="mobile-top-bar" id="mobileTopBar">
-        <button class="mobile-menu-btn" id="menuToggle" onclick="toggleSidebar()"
-                aria-label="باز کردن منو" aria-controls="sidebar" aria-expanded="false">
-            <i class="fas fa-bars"></i>
-        </button>
-        <div class="mobile-top-bar-center">
-            <!-- لوگوی Kuker — عیناً همان لوگوی صفحه ورود (32px) -->
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="url(#k-gradient-mobile)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <defs>
-                    <linearGradient id="k-gradient-mobile" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stop-color="#ec4899" />
-                        <stop offset="100%" stop-color="#8b5cf6" />
-                    </linearGradient>
-                </defs>
-                <path d="M17 4v16"></path>
-                <path d="M6 4l11 8"></path>
-                <path d="M17 12l-11 8"></path>
-            </svg>
-            <span style="background: linear-gradient(135deg, #8b5cf6, #1e3a8a); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; line-height: 1; display: inline-block; font-size: 28px; font-weight: 700;">Kuker</span>
+        <div class="mobile-top-bar-start">
+            <button type="button" class="mobile-menu-btn" id="menuToggle" onclick="toggleSidebar()"
+                    aria-label="باز کردن منو" aria-controls="sidebar" aria-expanded="false">
+                <i class="fas fa-bars" aria-hidden="true"></i>
+            </button>
+            <a href="{% block mobile_back_url %}{% endblock %}" class="mobile-back-btn" id="mobileBackBtn" aria-label="بازگشت">
+                <i class="fas fa-arrow-right" aria-hidden="true"></i>
+            </a>
         </div>
-        <div class="mobile-top-bar-date" id="mobileTopBarDate" aria-label="تاریخ امروز">
-            <i class="far fa-calendar"></i>
-            <span id="mobileTopBarDateText"></span>
+        <div class="mobile-top-bar-center">
+            <span class="mobile-app-bar-title" id="mobileAppBarTitle">{% block mobile_title %}{% endblock %}</span>
+            <div class="mobile-app-bar-brand" id="mobileAppBarBrand">
+                <span class="mobile-brand-mark" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="url(#k-gradient-mobile)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <defs>
+                            <linearGradient id="k-gradient-mobile" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" stop-color="#ec4899" />
+                                <stop offset="100%" stop-color="#8b5cf6" />
+                            </linearGradient>
+                        </defs>
+                        <path d="M17 4v16"></path>
+                        <path d="M6 4l11 8"></path>
+                        <path d="M17 12l-11 8"></path>
+                    </svg>
+                </span>
+                <span class="mobile-top-bar-cafe-name">{{ current_cafe.name|default:"Kuker" }}</span>
+                <span class="mobile-top-bar-date" id="mobileTopBarDate" aria-label="تاریخ امروز">
+                    <i class="far fa-calendar" aria-hidden="true"></i>
+                    <span id="mobileTopBarDateText"></span>
+                </span>
+            </div>
+        </div>
+        <div class="mobile-top-bar-end">
+            <div class="mobile-header-actions" id="mobileHeaderActions">{% block mobile_header_actions %}{% endblock %}</div>
+            <button type="button" class="mobile-quick-profile-btn" id="mobileQuickProfileBtn"
+                    onclick="toggleSidebar()" aria-label="پروفایل و تغییر شعبه"
+                    title="{{ user.get_full_name|default:user.username }}">
+                <span class="mobile-quick-avatar" aria-hidden="true">{{ user.get_full_name|default:user.username|slice:":1" }}</span>
+            </button>
         </div>
     </header>
 
@@ -104,11 +125,13 @@
                             {% if can_switch_cafe and other_cafe %}
                             <a href="{% if user.role == 'ceo' %}{% url 'all_departments_requests' cafe_code=other_cafe.code %}{% else %}{% url 'management_dashboard' cafe_code=other_cafe.code %}{% endif %}"
                                class="switch-cafe-link"
+                               data-pwa-clear-cache
                                title="تغییر کافه به {{ other_cafe.name }}"
                                aria-label="تغییر کافه به {{ other_cafe.name }}">
                             {% else %}
                             <a href="{% url 'select_cafe' %}"
                                class="switch-cafe-link"
+                               data-pwa-clear-cache
                                title="تغییر کافه"
                                aria-label="تغییر کافه">
                             {% endif %}
@@ -391,9 +414,17 @@
                 </a>
                 {% endif %}
 
+                <!-- دکمه نصب اپلیکیشن (PWA) — تا زمان آماده بودن نصب توسط pwa.js مخفی می‌ماند -->
+                <div class="mobile-pwa-install-wrap">
+                    <button type="button" class="nav-item mobile-pwa-install-btn" data-pwa-install-btn hidden>
+                        <i class="fas fa-download" aria-hidden="true"></i>
+                        <span>نصب اپلیکیشن</span>
+                    </button>
+                </div>
+
                 <!-- خروج از سیستم در منوی همبرگری موبایل — برای همه کاربران تا با اسکرول در دسترس باشد -->
                 <div class="mobile-nav-logout">
-                    <form method="post" action="{% url 'logout' %}" style="margin:0;">
+                    <form method="post" action="{% url 'logout' %}" data-pwa-clear-cache style="margin:0;">
                         {% csrf_token %}
                         <button type="submit" class="nav-item nav-item-logout">
                             <i class="fas fa-sign-out-alt"></i><span>خروج از سیستم</span>
@@ -405,7 +436,7 @@
 
             <!-- Sidebar Footer — Clean Logout Action (Desktop Only; Mobile uses .mobile-nav-logout inside nav) -->
             <div class="sidebar-footer">
-                <form method="post" action="{% url 'logout' %}" style="margin:0; width:100%;">
+                <form method="post" action="{% url 'logout' %}" data-pwa-clear-cache style="margin:0; width:100%;">
                     {% csrf_token %}
                     <button type="submit" class="logout-btn" title="خروج از سیستم" aria-label="خروج از سیستم">
                         <i class="fas fa-sign-out-alt" aria-hidden="true"></i>
@@ -444,21 +475,25 @@
 {% endif %}
 
 {% if messages %}
+<div class="mobile-toast-container" id="mobileToastContainer" aria-live="polite" aria-atomic="true">
     {% for message in messages %}
     <div class="alert alert-{{ message.tags }}" data-alert>
-        {{ message }}
-        <button type="button" class="alert-dismiss" onclick="dismissAlert(this.parentElement)" title="بستن">&times;</button>
+        <span class="alert-text">{{ message }}</span>
+        <button type="button" class="alert-dismiss" onclick="dismissAlert(this.parentElement)" title="بستن" aria-label="بستن اعلان">&times;</button>
     </div>
     {% endfor %}
-    
+</div>
 {% endif %}
 {% endblock %}
 
 {% block content %}{% endblock %}
 
+<div class="mobile-fab-slot" id="mobileFabSlot">{% block mobile_fab %}{% endblock %}</div>
+
 {% if user.is_authenticated %}
         </main>
     </div>
+    {% include 'includes/mobile_bottom_nav.html' %}
 {% else %}
         </main>
     </div>
@@ -471,6 +506,6 @@
 
 <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
 {% endif %}
-<script src="{% static 'js/dashboard_layout.js' %}?v=20261127a"></script>
+<script src="{% static 'js/dashboard_layout.js' %}?v=20261201a"></script>
 </body>
 </html>

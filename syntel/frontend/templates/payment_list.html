@@ -2,6 +2,12 @@
 {% load static custom_filters %}
 
 {% block title %}لیست پرداخت‌ها{% endblock %}
+{% block mobile_title %}پرداخت‌ها{% endblock %}
+{% block mobile_header_actions %}
+<a href="{% url 'payment_create' cafe_code=cafe_code %}" class="mobile-header-btn" aria-label="پرداخت جدید" title="پرداخت جدید">
+    <i class="fas fa-plus"></i>
+</a>
+{% endblock %}
 
 {% block content %}
 <div class="ui-page">
@@ -81,8 +87,59 @@
         </div>
     </form>
 
-    <!-- جدول پرداخت‌ها -->
-    <section class="ui-table-card">
+    <!-- لیست موبایل + جدول پرداخت‌ها -->
+    <div class="ui-mobile-list">
+        {% for payment in payments %}
+        <article class="ui-mcard">
+            <div class="ui-mcard-head">
+                <div>
+                    <div class="ui-mcard-title">
+                        {% if payment.invoice %}
+                            {{ payment.invoice.supplier_name|default:"-" }}
+                        {% elif payment.invoices.exists %}
+                            {% for inv in payment.invoices.all %}{{ inv.supplier_name|default:"-" }}{% if not forloop.last %}، {% endif %}{% endfor %}
+                        {% else %}پرداخت{% endif %}
+                    </div>
+                    <div class="ui-mcard-sub ui-num">{{ payment.payment_date|date:"Y/m/d" }}</div>
+                </div>
+                {% if payment.payment_location %}
+                <span class="ui-pill is-info">{{ payment.payment_location.name }}</span>
+                {% endif %}
+            </div>
+            <div class="ui-mcard-grid">
+                <div class="ui-mcard-kv">
+                    <span class="ui-mcard-k">مبلغ</span>
+                    <span class="ui-mcard-v ui-money">{{ payment.amount|number_format }} ریال</span>
+                </div>
+                <div class="ui-mcard-kv">
+                    <span class="ui-mcard-k">فاکتور</span>
+                    <span class="ui-mcard-v ui-num">
+                        {% if payment.invoice %}{{ payment.invoice.invoice_number }}{% elif payment.invoices.exists %}{{ payment.invoices.count }} فاکتور{% else %}—{% endif %}
+                    </span>
+                </div>
+            </div>
+            <div class="ui-mcard-foot">
+                <div class="ui-mcard-actions">
+                    <a href="{% url 'payment_update' cafe_code=cafe_code payment_id=payment.id %}" class="ui-btn ui-btn-ghost">
+                        <i class="fas fa-pen"></i> ویرایش
+                    </a>
+                    <a href="{% url 'payment_delete' cafe_code=cafe_code payment_id=payment.id %}" class="ui-btn ui-btn-danger">
+                        <i class="fas fa-trash-alt"></i> حذف
+                    </a>
+                </div>
+            </div>
+        </article>
+        {% empty %}
+        <div class="ui-card">
+            <div class="ui-empty">
+                <i class="fas fa-inbox"></i>
+                پرداختی یافت نشد
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <section class="ui-table-card ui-desktop-table">
         <div class="ui-card-head">
             <h2 class="ui-card-title"><i class="fas fa-list"></i> لیست پرداخت‌ها</h2>
             <span class="ui-chip ui-num">{{ payments|length }} پرداخت</span>

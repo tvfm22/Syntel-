@@ -2,6 +2,16 @@
 {% load static %}
 {% load custom_filters %}
 
+{% block mobile_title %}{% if is_mobile_user %}درخواست‌های من{% else %}درخواست‌های کاربران{% endif %}{% endblock %}
+{% block mobile_back_url %}{% if is_mobile_user %}{% url 'mobile_dashboard' cafe_code=cafe_code %}{% endif %}{% endblock %}
+{% block mobile_header_actions %}
+{% if is_mobile_user %}
+<a href="{% url 'purchase_request' cafe_code=cafe_code %}" class="mobile-header-btn" aria-label="ثبت درخواست جدید">
+    <i class="fas fa-plus"></i>
+</a>
+{% endif %}
+{% endblock %}
+
 {% block extra_css %}
 <style>
     .requests-page .ui-table-scroll .data-table { min-width: 660px; }
@@ -124,7 +134,7 @@
         .req-card { flex-direction: column; padding: 0.65rem 0.85rem; }
         .req-main { padding: 0.2rem 0; gap: 0.45rem; }
         .req-side { padding-top: 0.55rem; border-top: 1px dashed var(--border-default, #E2E8F0); }
-        .req-side .act-chip { flex: 1; }
+        .req-side .act-chip { flex: 1; min-height: 44px; }
     }
 </style>
 {% endblock %}
@@ -275,13 +285,50 @@
         {% endif %}
     {% else %}
         {% if requests %}
-        <section class="ui-table-card">
+        <div class="ui-mobile-list">
+            {% for req in requests %}
+            <article class="ui-mcard">
+                <div class="ui-mcard-head">
+                    <div>
+                        <div class="ui-mcard-title ui-num">درخواست {{ req.request_number }}</div>
+                        <div class="ui-mcard-sub">{{ req.user.first_name }} {{ req.user.last_name|default:req.user.username }}</div>
+                    </div>
+                    <span class="ui-pill {% if req.status == 'purchased' %}is-ok{% elif req.status == 'pending' %}is-warn{% elif req.status == 'pending_manager_approval' %}is-info{% elif req.status == 'partial' %}is-accent{% elif req.status == 'rejected' %}is-danger{% else %}is-muted{% endif %}">
+                        {{ req.get_status_display }}
+                    </span>
+                </div>
+                <div class="ui-mcard-grid">
+                    <div class="ui-mcard-kv">
+                        <span class="ui-mcard-k">بخش</span>
+                        <span class="ui-mcard-v">{{ req.user.department_display }}</span>
+                    </div>
+                    <div class="ui-mcard-kv">
+                        <span class="ui-mcard-k">تاریخ</span>
+                        <span class="ui-mcard-v ui-num">{{ req.created_at|jalali_date }} — {{ req.created_at|jalali_time }}</span>
+                    </div>
+                </div>
+                <div class="ui-mcard-foot">
+                    <div class="ui-mcard-actions">
+                        <a href="{% url 'purchase_request_detail' cafe_code=cafe_code request_id=req.id %}" class="ui-btn ui-btn-ghost">
+                            <i class="far fa-eye"></i>
+                            <span>مشاهده</span>
+                        </a>
+                        {% if user.role == 'purchasing' %}
+                        <a href="{% url 'update_purchase_request' cafe_code=cafe_code request_id=req.id %}" class="ui-btn ui-btn-primary">
+                            <i class="fas fa-cart-shopping"></i>
+                            <span>ثبت خرید</span>
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+
+        <section class="ui-table-card ui-desktop-table">
             <div class="ui-card-head">
                 <h2 class="ui-card-title"><i class="fas fa-clipboard-list"></i> همهٔ درخواست‌ها</h2>
                 <span class="ui-chip ui-num">{{ requests|length }} درخواست</span>
-            </div>
-            <div class="req-scroll-hint">
-                <i class="fas fa-arrows-left-right"></i> برای دیدن بقیهٔ ستون‌ها جدول را به چپ و راست بکشید
             </div>
             <div class="ui-table-scroll">
                 <table class="ui-table data-table">

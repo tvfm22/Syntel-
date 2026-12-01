@@ -20,6 +20,14 @@ from purchases.models import (
     Unit,
     User,
     Warehouse,
+    WarehouseVoucher,
+    WarehouseVoucherItem,
+)
+from purchases.services.inventory import (
+    edit_finalized_voucher,
+    finalize_voucher,
+    next_voucher_number,
+    reverse_voucher,
 )
 
 
@@ -275,3 +283,209 @@ class ConsumptionReportTests(TestCase):
             'product_id': other_prod.id,
         })
         self.assertEqual(self.client.get(bad_url).status_code, 404)
+
+    def test_edited_finalized_issue_voucher_updates_consumption_report_and_api(self):
+        """ویرایش حواله خروج نهایی‌شده (کاهش، افزایش، تغییر بخش، حذف قلم و برگشت) باید در گزارش مصرف منعکس شود."""
+        voucher = WarehouseVoucher.objects.create(
+            cafe=self.cafe,
+            voucher_type='issue',
+            status='submitted',
+            voucher_number=next_voucher_number(self.cafe.id, 'issue'),
+            source_warehouse=self.warehouse,
+            department=self.dept_kitchen,
+            created_by=self.admin_user,
+        )
+        WarehouseVoucherItem.objects.create(
+            voucher=voucher,
+            product=self.prod_cheese,
+            stock_item=self.si_cheese,
+            unit=self.unit_kg,
+            base_quantity=Decimal('10'),
+        )
+        finalize_voucher(voucher, finalized_by=self.admin_user)
+
+        # ۱) کاهش مقدار از ۱۰ به ۴ کیلو + تغییر بخش به بار
+        edit_finalized_voucher(
+            voucher,
+            source_warehouse=self.warehouse,
+            destination_warehouse=None,
+            department=self.dept_bar,
+            date=voucher.date,
+            description='اصلاح مقدار',
+            lines=[{
+                'product': self.prod_cheese,
+                'stock_item': self.si_cheese,
+                'unit': self.unit_kg,
+                'base_quantity': Decimal('4'),
+                'unit_price': Decimal('0'),
+                'description': '',
+            }],
+            edited_by=self.admin_user,
+            edit_reason='کاهش مصرف',
+        )
+
+        url = reverse('consumption_report', kwargs={'cafe_code': self.cafe.code})
+        res = self.client.get(url)
+        self.assertEqual(res.status_code, 200)
+        product_rows = {r['product_id']: r for r in res.context['product_rows']}
+        # ۵ (آشپزخانه) + ۲ (بار) + ۴ (حواله اصلاح‌شده به بار) = ۱۱ کیلو
+        self.assertEqual(product_rows[self.prod_cheese.id]['qty'], Decimal('11'))
+        sec_breakdown = {s['section']: s['qty'] for s in product_rows[self.prod_cheese.id]['section_breakdown']}
+        self.assertEqual(sec_breakdown['آشپزخانه'], Decimal('5'))
+        self.assertEqual(sec_breakdown['بار'], Decimal('6'))
+
+        api_url = reverse('consumption_product_history_api', kwargs={
+            'cafe_code': self.cafe.code,
+            'product_id': self.prod_cheese.id,
+        })
+        api_res = self.client.get(api_url)
+        self.assertEqual(api_res.status_code, 200)
+        self.assertEqual(api_res.json()['total_qty'], '11')
+
+        # ۲) افزایش مقدار از ۴ به ۹ کیلو (نباید دو ردیف یا مقدار اشتباه بسازد)
+        edit_finalized_voucher(
+            voucher,
+            source_warehouse=self.warehouse,
+            destination_warehouse=None,
+            department=self.dept_bar,
+            date=voucher.date,
+            description='افزایش مقدار',
+            lines=[{
+                'product': self.prod_cheese,
+                'stock_item': self.si_cheese,
+                'unit': self.unit_kg,
+                'base_quantity': Decimal('9'),
+                'unit_price': Decimal('0'),
+                'description': '',
+            }],
+            edited_by=self.admin_user,
+            edit_reason='افزایش مصرف',
+        )
+        res_inc = self.client.get(url)
+        product_rows_inc = {r['product_id']: r for r in res_inc.context['product_rows']}
+        # ۵ + ۲ + ۹ = ۱۶ کیلو
+        self.assertEqual(product_rows_inc[self.prod_cheese.id]['qty'], Decimal('16'))
+
+        # ۳) جایگزینی قلم پنیر با انبه (حذف پنیر از حواله)
+        edit_finalized_voucher(
+            voucher,
+            source_warehouse=self.warehouse,
+            destination_warehouse=None,
+            department=self.dept_bar,
+            date=voucher.date,
+            description='تغییر کالا',
+            lines=[{
+                'product': self.prod_mango,
+                'stock_item': self.si_mango,
+                'unit': self.unit_kg,
+                'base_quantity': Decimal('2'),
+                'unit_price': Decimal('0'),
+                'description': '',
+            }],
+            edited_by=self.admin_user,
+            edit_reason='تغییر قلم',
+        )
+        res_swap = self.client.get(url)
+        product_rows_swap = {r['product_id']: r for r in res_swap.context['product_rows']}
+        self.assertEqual(product_rows_swap[self.prod_cheese.id]['qty'], Decimal('7'))
+        self.assertEqual(product_rows_swap[self.prod_mango.id]['qty'], Decimal('5'))
+
+        # ۴) برگشت حواله -> اثر حواله به طور کامل از مصرف حذف می‌شود
+        reverse_voucher(voucher, created_by=self.admin_user, description='لغو حواله')
+        res_rev = self.client.get(url)
+        product_rows_rev = {r['product_id']: r for r in res_rev.context['product_rows']}
+        self.assertEqual(product_rows_rev[self.prod_mango.id]['qty'], Decimal('3'))
+
+    def test_edited_direct_delivery_voucher_updates_consumption_report(self):
+        """ویرایش حواله تحویل مستقیم (که دلتای خالص موجودی آن صفر است) باید در میزان مصرف به‌روز شود."""
+        voucher = WarehouseVoucher.objects.create(
+            cafe=self.cafe,
+            voucher_type='direct_delivery',
+            status='submitted',
+            voucher_number=next_voucher_number(self.cafe.id, 'direct_delivery'),
+            destination_warehouse=self.warehouse,
+            department=self.dept_kitchen,
+            created_by=self.admin_user,
+        )
+        WarehouseVoucherItem.objects.create(
+            voucher=voucher,
+            product=self.prod_mango,
+            stock_item=self.si_mango,
+            unit=self.unit_kg,
+            base_quantity=Decimal('6'),
+        )
+        finalize_voucher(voucher, finalized_by=self.admin_user)
+
+        edit_finalized_voucher(
+            voucher,
+            source_warehouse=None,
+            destination_warehouse=self.warehouse,
+            department=self.dept_kitchen,
+            date=voucher.date,
+            description='اصلاح تحویل مستقیم',
+            lines=[{
+                'product': self.prod_mango,
+                'stock_item': self.si_mango,
+                'unit': self.unit_kg,
+                'base_quantity': Decimal('2.5'),
+                'unit_price': Decimal('0'),
+                'description': '',
+            }],
+            edited_by=self.admin_user,
+            edit_reason='اصلاح مقدار تحویل مستقیم',
+        )
+
+        url = reverse('consumption_report', kwargs={'cafe_code': self.cafe.code})
+        res = self.client.get(url)
+        self.assertEqual(res.status_code, 200)
+        product_rows = {r['product_id']: r for r in res.context['product_rows']}
+        # ۳ (موجود در setUp) + ۲.۵ (حواله تحویل مستقیم اصلاح‌شده) = ۵.۵ کیلو
+        self.assertEqual(product_rows[self.prod_mango.id]['qty'], Decimal('5.5'))
+
+    def test_reopened_delivery_outside_date_range_does_not_neutralize_new_delivery(self):
+        """اگر تحویل قدیمی‌تر خارج از بازه زمانی بازگشایی شده باشد، تحویل جدید داخل بازه نباید خنثی شود."""
+        pr = PurchaseRequest.objects.create(user=self.user_kitchen, cafe=self.cafe, status='purchased')
+        pi = PurchaseItem.objects.create(
+            request=pr, product=self.prod_mango, name='انبه', quantity=Decimal('10'), unit='کیلوگرم'
+        )
+        OfficerAssignment.objects.create(
+            item=pi, target_role='warehouse', status='reopened',
+            stock_item=self.si_mango, supplied_quantity=Decimal('8'),
+        )
+        old_out = StockTransaction.objects.create(
+            stock_item=self.si_mango, transaction_type='out', quantity=Decimal('8'),
+            previous_quantity=Decimal('47'), new_quantity=Decimal('39'),
+            unit=self.unit_kg, reference_type='officer_assignment', reference_id=pi.id,
+            created_by=self.admin_user,
+        )
+        StockTransaction.objects.filter(pk=old_out.pk).update(
+            created_at=timezone.now() - timedelta(days=45)
+        )
+        reopen_tx = StockTransaction.objects.create(
+            stock_item=self.si_mango, transaction_type='in', quantity=Decimal('8'),
+            previous_quantity=Decimal('39'), new_quantity=Decimal('47'),
+            unit=self.unit_kg, reference_type='officer_assignment_reopen', reference_id=pi.id,
+            created_by=self.admin_user,
+        )
+        StockTransaction.objects.filter(pk=reopen_tx.pk).update(
+            created_at=timezone.now() - timedelta(days=44)
+        )
+
+        # تحویل جدید امروز با مقدار ۴ کیلو
+        OfficerAssignment.objects.create(
+            item=pi, target_role='warehouse', status='fulfilled',
+            stock_item=self.si_mango, supplied_quantity=Decimal('4'),
+        )
+        StockTransaction.objects.create(
+            stock_item=self.si_mango, transaction_type='out', quantity=Decimal('4'),
+            previous_quantity=Decimal('47'), new_quantity=Decimal('43'),
+            unit=self.unit_kg, reference_type='officer_assignment', reference_id=pi.id,
+            created_by=self.admin_user,
+        )
+
+        url = reverse('consumption_report', kwargs={'cafe_code': self.cafe.code})
+        res = self.client.get(url)
+        self.assertEqual(res.status_code, 200)
+        product_rows = {r['product_id']: r for r in res.context['product_rows']}
+        # ۳ (موجود در setUp) + ۴ (تحویل جدید پس از بازگشایی) = ۷ کیلو
+        self.assertEqual(product_rows[self.prod_mango.id]['qty'], Decimal('7'))

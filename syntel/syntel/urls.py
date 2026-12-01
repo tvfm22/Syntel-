@@ -21,6 +21,7 @@ from drf_spectacular.views import (
     SpectacularSwaggerView,
 )
 from rest_framework.permissions import IsAdminUser
+from purchases import pwa
 
 logger = logging.getLogger(__name__)
 
@@ -146,6 +147,9 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('health/', health_check, name='health_check'),
     path('health/detailed/', health_check_detailed, name='health_check_detailed'),
+    path('manifest.webmanifest', pwa.manifest_view, name='pwa_manifest'),
+    path('sw.js', pwa.service_worker_view, name='pwa_sw'),
+    path('offline/', pwa.offline_view, name='pwa_offline'),
     path('', include('purchases.urls')),
     # API Documentation — restricted to admin users
     path(

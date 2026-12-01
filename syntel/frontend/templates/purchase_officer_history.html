@@ -2,6 +2,8 @@
 {% load static custom_filters %}
 
 {% block title %}{% if is_warehouse_self_buy %}سوابق خریدهای من - کوکر{% else %}سوابق لیست خرید - کوکر{% endif %}{% endblock %}
+{% block mobile_title %}{% if is_warehouse_self_buy %}سوابق خریدهای من{% else %}سوابق لیست خرید{% endif %}{% endblock %}
+{% block mobile_back_url %}{% url list_url_name|default:'purchase_officer_dashboard' cafe_code=cafe_code %}{% endblock %}
 
 {% block content %}
 <div class="ui-page">
@@ -81,7 +83,44 @@
                     {% endif %}
                 </div>
             </div>
-            <div class="ui-table-scroll">
+            <div class="ui-mobile-list" style="padding: 0.75rem;">
+                {% for entry in grp.items %}
+                <article class="ui-mcard">
+                    <div class="ui-mcard-head">
+                        <div>
+                            <div class="ui-mcard-title">{{ entry.name }}</div>
+                            {% if entry.description %}<div class="ui-mcard-sub">{{ entry.description }}</div>{% endif %}
+                        </div>
+                        <span class="ui-pill {% if entry.status == 'purchased' %}is-ok{% else %}is-danger{% endif %}">
+                            <i class="fas {% if entry.status == 'purchased' %}fa-check{% else %}fa-xmark{% endif %}"></i>
+                            {{ entry.status_label }}
+                        </span>
+                    </div>
+                    <div class="ui-mcard-grid">
+                        <div class="ui-mcard-kv">
+                            <span class="ui-mcard-k">مقدار</span>
+                            <span class="ui-mcard-v ui-num">{{ entry.quantity|trim_decimal }} {{ entry.unit }}</span>
+                        </div>
+                        <div class="ui-mcard-kv">
+                            <span class="ui-mcard-k">بخش</span>
+                            <span class="ui-mcard-v">{{ entry.dept }}</span>
+                        </div>
+                        <div class="ui-mcard-kv">
+                            <span class="ui-mcard-k">درخواست</span>
+                            <span class="ui-mcard-v ui-num">{{ entry.request_number }}</span>
+                        </div>
+                        <div class="ui-mcard-kv">
+                            <span class="ui-mcard-k">ساعت</span>
+                            <span class="ui-mcard-v ui-num">{{ entry.time_str }}</span>
+                        </div>
+                    </div>
+                    {% if entry.notes %}
+                    <div class="ui-mcard-sub">{{ entry.notes|truncatechars:80 }}</div>
+                    {% endif %}
+                </article>
+                {% endfor %}
+            </div>
+            <div class="ui-table-scroll ui-desktop-table">
                 <table class="ui-table">
                     <thead>
                         <tr>

@@ -27,6 +27,7 @@ from .helpers import get_scoped_object_or_404
 from .helpers import role_required
 from decimal import Decimal
 from django.contrib import messages
+from django.core.paginator import Paginator
 from django.db import IntegrityError
 from django.db import models
 from django.db import transaction
@@ -171,11 +172,25 @@ def product_list(request):
         ),
     }
 
+    try:
+        per_page = int(request.GET.get('per_page', 40))
+    except (TypeError, ValueError):
+        per_page = 40
+    per_page = max(10, min(per_page, 200))
+    paginator = Paginator(products, per_page)
+    page_obj = paginator.get_page(request.GET.get('page'))
+    query_params = request.GET.copy()
+    query_params.pop('page', None)
+    pagination_query = query_params.urlencode()
+
     categories = Category.objects.all()
     if cafe:
         categories = categories.filter(cafe=cafe)
     return render(request, "product_list.html", {
-        "products": products,
+        "products": page_obj,
+        "page_obj": page_obj,
+        "paginator": paginator,
+        "pagination_query": pagination_query,
         "product_stats": product_stats,
         "categories": categories,
         "departments_qs": departments_qs.order_by('name'),

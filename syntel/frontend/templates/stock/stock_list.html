@@ -3,6 +3,14 @@
 {% load custom_filters %}
 
 {% block title %}موجودی انبار - Kuker{% endblock %}
+{% block mobile_title %}موجودی انبارها{% endblock %}
+{% block mobile_header_actions %}
+{% if user.role != 'warehouse' %}
+<a href="{% url 'voucher_create' cafe_code=cafe_code voucher_type='receipt' %}" class="mobile-header-btn" aria-label="ثبت حواله ورود" title="ثبت حواله ورود">
+    <i class="fas fa-plus"></i>
+</a>
+{% endif %}
+{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -84,6 +92,15 @@
         background: var(--ui-warn-bg, #FFFBEB);
         border-color: var(--ui-warn-border, #FDE68A);
         color: var(--ui-warn, #B45309);
+    }
+
+    @media (max-width: 1023.98px) {
+        .stk-page {
+            height: auto;
+            min-height: 0;
+        }
+        .stk-page > .stk-table-card,
+        .stk-page > .stk-empty-card { flex: none; }
     }
 </style>
 {% endblock %}
@@ -176,7 +193,61 @@
 
     <!-- ═══ جدول موجودی ═══ -->
     {% if page_obj.object_list %}
-    <section class="ui-table-card stk-table-card">
+    <div class="ui-mobile-list">
+        {% for group in page_obj %}
+        <article class="ui-mcard">
+            <div class="ui-mcard-head">
+                <div class="stk-prod">
+                    <div class="stk-prod-icon {% if group.is_low_stock %}low{% endif %}">
+                        {{ group.product.name|slice:":1" }}
+                    </div>
+                    <div class="stk-prod-body">
+                        <div class="ui-mcard-title">{{ group.product.name }}</div>
+                        <div class="ui-mcard-sub">
+                            {% if group.product.category %}{{ group.product.category.name }}{% endif %}
+                            {% if group.warehouse %} · {{ group.warehouse.name }}{% endif %}
+                        </div>
+                    </div>
+                </div>
+                {% if group.total_quantity < 0 %}
+                <span class="ui-pill is-danger"><i class="fas fa-minus-circle"></i> منفی</span>
+                {% elif group.is_low_stock %}
+                <span class="ui-pill is-danger"><i class="fas fa-triangle-exclamation"></i> کمبود</span>
+                {% else %}
+                <span class="ui-pill is-ok"><i class="fas fa-check"></i> کافی</span>
+                {% endif %}
+            </div>
+            <div class="ui-mcard-grid">
+                <div class="ui-mcard-kv">
+                    <span class="ui-mcard-k">موجودی کل</span>
+                    <span class="ui-mcard-v stk-qty {% if group.is_low_stock or group.total_quantity < 0 %}low{% endif %}">
+                        <span dir="ltr">{{ group.total_quantity|qty_comma }}</span>
+                        <small>{% if group.product.unit %}{{ group.product.unit.name }}{% endif %}</small>
+                    </span>
+                </div>
+                <div class="ui-mcard-kv">
+                    <span class="ui-mcard-k">حداقل موجودی</span>
+                    <span class="ui-mcard-v ui-num">
+                        {% if group.total_min_quantity > 0 %}{{ group.total_min_quantity|qty_comma }} {% if group.product.unit %}{{ group.product.unit.name }}{% endif %}{% else %}تعیین نشده{% endif %}
+                    </span>
+                </div>
+                <div class="ui-mcard-kv is-full">
+                    <span class="ui-mcard-k">آخرین بروزرسانی</span>
+                    <span class="ui-mcard-v ui-num">{{ group.first_item.last_updated|date:"Y/m/d H:i" }}</span>
+                </div>
+            </div>
+            <div class="ui-mcard-foot">
+                <div class="ui-mcard-actions">
+                    <a href="{% url 'stock_transactions' cafe_code=cafe_code stock_id=group.first_item.id %}" class="ui-btn ui-btn-ghost">
+                        <i class="fas fa-chart-line"></i> تاریخچه
+                    </a>
+                </div>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+
+    <section class="ui-table-card stk-table-card ui-desktop-table">
         <div class="ui-card-head">
             <h2 class="ui-card-title"><i class="fas fa-list"></i> اقلام موجودی</h2>
             <span class="ui-chip ui-num">

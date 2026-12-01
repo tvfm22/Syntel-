@@ -2,6 +2,12 @@
 {% load static custom_filters %}
 
 {% block title %}مدیریت محصولات - Kuker{% endblock %}
+{% block mobile_title %}مدیریت محصولات{% endblock %}
+{% block mobile_header_actions %}
+<a href="{% url 'product_create' cafe_code=cafe_code %}" class="mobile-header-btn" aria-label="محصول جدید" title="محصول جدید">
+    <i class="fas fa-plus"></i>
+</a>
+{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -550,16 +556,23 @@
         .pl-metric-cell:nth-last-child(-n+2) { border-bottom: none; }
     }
 
-    @media (max-width: 640px) {
-        .pl-metrics-strip { grid-template-columns: 1fr; }
+    @media (max-width: 767px) {
+        .pl-metrics-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .pl-metric-cell {
-            border-left: none;
+            border-left: 1px solid var(--border-light);
             border-bottom: 1px solid var(--border-light);
-            padding: 0.9rem 1.1rem;
+            padding: 0.75rem 0.85rem;
         }
-        .pl-metric-cell:last-child { border-bottom: none; }
-        .pl-search { max-width: none; flex-basis: 100%; }
-        .p-select, .p-select.is-sub { max-width: none; flex: 1 1 140px; }
+        .pl-metric-cell:nth-child(even) { border-left: none; }
+        .pl-metric-cell:nth-last-child(-n+2) { border-bottom: none; }
+        .pl-metric-val { font-size: 1.15rem; }
+        .pl-search { max-width: none; flex: 1 1 0; }
+        .pl-controls-main > .p-select,
+        .pl-controls-sub { display: none; }
+        .pl-mobile-filter-btn { display: inline-flex; }
+    }
+    @media (min-width: 768px) {
+        .pl-mobile-filter-btn { display: none; }
     }
 </style>
 {% endblock %}
@@ -654,6 +667,11 @@
                 <span>جستجو</span>
             </button>
 
+            <button type="button" class="pl-btn pl-btn-ghost pl-mobile-filter-btn" data-sheet-open="#productFilterSheet">
+                <i class="fas fa-sliders"></i>
+                <span>فیلترها</span>
+            </button>
+
             {% if search or selected_category or selected_department or selected_status or selected_pricing or selected_recipe %}
             <a href="{% url 'product_list' cafe_code=cafe_code %}" class="pl-btn pl-btn-clear" title="حذف همه فیلترها">
                 <i class="fas fa-xmark"></i>
@@ -662,37 +680,117 @@
             {% endif %}
         </div>
 
-        <div class="pl-controls-sub">
-            <div class="pl-sub-group">
-                <select name="is_active" class="p-select is-sub js-auto-submit" aria-label="فیلتر وضعیت">
-                    <option value="">همه وضعیت‌ها</option>
-                    <option value="true" {% if selected_status == 'true' %}selected{% endif %}>فقط فعال</option>
-                    <option value="false" {% if selected_status == 'false' %}selected{% endif %}>فقط غیرفعال</option>
-                </select>
-
-                <select name="pricing" class="p-select is-sub js-auto-submit" aria-label="فیلتر قیمت">
-                    <option value="">همه قیمت‌ها</option>
-                    <option value="priced" {% if selected_pricing == 'priced' %}selected{% endif %}>فقط قیمت‌دار</option>
-                    <option value="unpriced" {% if selected_pricing == 'unpriced' %}selected{% endif %}>بدون قیمت</option>
-                </select>
-
-                <select name="recipe" class="p-select is-sub js-auto-submit" aria-label="فیلتر وضعیت رسپی">
-                    <option value="">همه وضعیت‌های رسپی</option>
-                    <option value="used" {% if selected_recipe == 'used' %}selected{% endif %}>فقط در رسپی</option>
-                    <option value="missing" {% if selected_recipe == 'missing' %}selected{% endif %}>فقط بدون رسپی (مخفی)</option>
-                    <option value="free" {% if selected_recipe == 'free' %}selected{% endif %}>فقط بدون نیاز به رسپی</option>
-                </select>
+        <div class="ui-filter-sheet" id="productFilterSheet" aria-label="فیلترهای محصولات">
+            <div class="ui-filter-sheet-handle"></div>
+            <div class="ui-filter-sheet-head">
+                <span class="ui-filter-sheet-title"><i class="fas fa-sliders"></i> فیلتر محصولات</span>
+                <button type="button" class="ui-filter-sheet-close" data-sheet-close aria-label="بستن"><i class="fas fa-times"></i></button>
             </div>
+            <div class="ui-filter-sheet-body">
+                <div class="pl-controls-sub" style="display:flex; border-top:none; padding-top:0;">
+                    <div class="pl-sub-group">
+                        <select name="category" class="p-select ui-select js-auto-submit" aria-label="فیلتر دسته‌بندی">
+                            <option value="">همه دسته‌بندی‌ها</option>
+                            {% for category in categories %}
+                            <option value="{{ category.id }}" {% if category.id|stringformat:"s" == selected_category %}selected{% endif %}>
+                                {{ category.name }}
+                            </option>
+                            {% endfor %}
+                        </select>
 
-            <span class="pl-count-label">
-                <strong>{{ products|length|number_format }}</strong> محصول
-            </span>
+                        <select name="department" class="p-select ui-select js-auto-submit" aria-label="فیلتر بخش درخواست">
+                            <option value="">همه بخش‌های درخواست</option>
+                            <option value="general" {% if selected_department == 'general' %}selected{% endif %}>عمومی کل (همه بخش‌ها)</option>
+                            <option value="general_kitchen_bar" {% if selected_department == 'general_kitchen_bar' %}selected{% endif %}>عمومی آشپزخانه و بار</option>
+                            <option value="general_other" {% if selected_department == 'general_other' %}selected{% endif %}>عمومی سایر بخش‌ها</option>
+                            <option value="none" {% if selected_department == 'none' %}selected{% endif %}>بدون بخش</option>
+                            {% for dep in departments_qs %}
+                            <option value="{{ dep.id }}" {% if dep.id|stringformat:"s" == selected_department %}selected{% endif %}>
+                                {{ dep.name }}
+                            </option>
+                            {% endfor %}
+                        </select>
+
+                        <select name="is_active" class="p-select is-sub ui-select js-auto-submit" aria-label="فیلتر وضعیت">
+                            <option value="">همه وضعیت‌ها</option>
+                            <option value="true" {% if selected_status == 'true' %}selected{% endif %}>فقط فعال</option>
+                            <option value="false" {% if selected_status == 'false' %}selected{% endif %}>فقط غیرفعال</option>
+                        </select>
+
+                        <select name="pricing" class="p-select is-sub ui-select js-auto-submit" aria-label="فیلتر قیمت">
+                            <option value="">همه قیمت‌ها</option>
+                            <option value="priced" {% if selected_pricing == 'priced' %}selected{% endif %}>فقط قیمت‌دار</option>
+                            <option value="unpriced" {% if selected_pricing == 'unpriced' %}selected{% endif %}>بدون قیمت</option>
+                        </select>
+
+                        <select name="recipe" class="p-select is-sub ui-select js-auto-submit" aria-label="فیلتر وضعیت رسپی">
+                            <option value="">همه وضعیت‌های رسپی</option>
+                            <option value="used" {% if selected_recipe == 'used' %}selected{% endif %}>فقط در رسپی</option>
+                            <option value="missing" {% if selected_recipe == 'missing' %}selected{% endif %}>فقط بدون رسپی (مخفی)</option>
+                            <option value="free" {% if selected_recipe == 'free' %}selected{% endif %}>فقط بدون نیاز به رسپی</option>
+                        </select>
+                    </div>
+
+                    <span class="pl-count-label">
+                        <strong>{{ product_stats.total|number_format }}</strong> محصول
+                    </span>
+                </div>
+            </div>
+            <div class="ui-filter-sheet-foot">
+                <button type="submit" class="ui-btn ui-btn-primary">اعمال فیلترها</button>
+                <a href="{% url 'product_list' cafe_code=cafe_code %}" class="ui-btn ui-btn-ghost">حذف فیلترها</a>
+            </div>
         </div>
     </form>
 
-    <!-- 4. جدول ساده، خوانا و بدون شلوغی -->
+    <!-- 4. لیست کارت موبایل + جدول دسکتاپ -->
     {% if products %}
-    <section class="pl-table-card">
+    <div class="ui-mobile-list">
+        {% for product in products %}
+        <article class="ui-mcard">
+            <div class="ui-mcard-head">
+                <div>
+                    <div class="ui-mcard-title">{{ product.name }}</div>
+                    <div class="ui-mcard-sub">
+                        {% if product.category %}{{ product.category.name }}{% else %}بدون دسته{% endif %}
+                        {% if product.unit %} · {{ product.unit.name }}{% endif %}
+                    </div>
+                </div>
+                {% if product.is_active %}
+                <span class="ui-pill is-ok">فعال</span>
+                {% else %}
+                <span class="ui-pill is-muted">غیرفعال</span>
+                {% endif %}
+            </div>
+            <div class="ui-mcard-grid">
+                <div class="ui-mcard-kv">
+                    <span class="ui-mcard-k">قیمت پایه</span>
+                    <span class="ui-mcard-v ui-num">
+                        {% if product.base_unit_price is not None %}{{ product.base_unit_price|number_format }} ریال{% else %}—{% endif %}
+                    </span>
+                </div>
+                <div class="ui-mcard-kv">
+                    <span class="ui-mcard-k">رسپی</span>
+                    <span class="ui-mcard-v">
+                        {% if product.cogs_used_in_recipe %}در رسپی{% elif product.is_food_category %}بدون رسپی{% else %}آزاد{% endif %}
+                    </span>
+                </div>
+            </div>
+            <div class="ui-mcard-foot">
+                <div class="ui-mcard-actions">
+                    <a href="{% url 'product_update' cafe_code=cafe_code product_id=product.id %}" class="ui-btn ui-btn-ghost">
+                        <i class="fas fa-pen"></i> ویرایش
+                    </a>
+                    <a href="{% url 'product_delete' cafe_code=cafe_code product_id=product.id %}" class="ui-btn ui-btn-danger">
+                        <i class="fas fa-trash-can"></i> حذف
+                    </a>
+                </div>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+
+    <section class="pl-table-card ui-desktop-table">
         <div class="table-scroll">
             <table class="pl-table">
                 <thead>
@@ -832,6 +930,24 @@
             </table>
         </div>
     </section>
+
+    {% if page_obj.has_other_pages %}
+    <div class="ui-pagination">
+        {% if page_obj.has_previous %}
+        <a href="?page={{ page_obj.previous_page_number }}{% if pagination_query %}&{{ pagination_query }}{% endif %}" aria-label="صفحه قبلی"><i class="fas fa-chevron-right"></i></a>
+        {% endif %}
+        {% for num in page_obj.paginator.page_range %}
+            {% if page_obj.number == num %}
+            <span class="is-active">{{ num }}</span>
+            {% elif num > page_obj.number|add:-3 and num < page_obj.number|add:3 %}
+            <a href="?page={{ num }}{% if pagination_query %}&{{ pagination_query }}{% endif %}">{{ num }}</a>
+            {% endif %}
+        {% endfor %}
+        {% if page_obj.has_next %}
+        <a href="?page={{ page_obj.next_page_number }}{% if pagination_query %}&{{ pagination_query }}{% endif %}" aria-label="صفحه بعدی"><i class="fas fa-chevron-left"></i></a>
+        {% endif %}
+    </div>
+    {% endif %}
     {% else %}
     <section class="pl-table-card">
         <div class="pl-empty">

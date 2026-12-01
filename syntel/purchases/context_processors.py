@@ -5,6 +5,7 @@ import logging
 
 from .middleware import _user_can_access_cafe
 from .models import Cafe
+from .services.receipt_gate import pending_receipt_count, receipt_gate_applies
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +20,7 @@ def cafe_context(request):
         'can_switch_cafe': False,
         'all_cafes': [],
         'other_cafe': None,
+        'mobile_pending_received_count': 0,
     }
 
     if not request.user.is_authenticated:
@@ -63,5 +65,10 @@ def cafe_context(request):
             )
         elif cafes:
             context['other_cafe'] = cafes[0]
+
+    if cafe is not None and receipt_gate_applies(request.user):
+        context['mobile_pending_received_count'] = pending_receipt_count(
+            request.user, cafe=cafe
+        )
 
     return context

@@ -3,13 +3,25 @@
 <html lang="fa" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    {% include 'includes/pwa_head.html' %}
     <title>ورود به سیستم Kuker</title>
-    
-    <!-- Vazir Font -->
+
+    <!-- Vazir Font & Icons -->
     <link href="{% static 'fonts/vazir-font.css' %}" rel="stylesheet" type="text/css" />
-    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <script src="{% static 'js/pwa.js' %}" defer></script>
+
     <style>
+        :root {
+            --primary: #8B5CF6;
+            --primary-dark: #7C3AED;
+            --primary-soft: rgba(139, 92, 246, 0.12);
+            --bg-page: #F4F6FB;
+            --bg-card: #FFFFFF;
+            --text-primary: #0F172A;
+            --text-secondary: #64748B;
+            --border-default: #E2E8F0;
+        }
         * {
             margin: 0;
             padding: 0;
@@ -17,169 +29,275 @@
         }
         body {
             font-family: 'Vazir', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: #f3f4f6;
-            min-height: 100vh;
+            background: var(--bg-page);
+            min-height: 100dvh;
             display: flex;
             justify-content: center;
             align-items: center;
-            padding: 20px;
-            color: #1f2937;
+            padding: max(20px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(20px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+            color: var(--text-primary);
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
         }
         .login-container {
-            background: white;
-            padding: 40px 30px;
+            background: var(--bg-card);
+            padding: 36px 28px;
             width: 100%;
-            max-width: 400px;
-            border-radius: 16px;
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 10px 15px -3px rgba(0, 0, 0, 0.05);
+            max-width: 420px;
+            border-radius: 20px;
+            border: 1px solid var(--border-default);
+            box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06);
         }
         .logo {
             text-align: center;
-            margin-bottom: 35px;
+            margin-bottom: 28px;
         }
-        .logo h1 {
-            color: #111827;
-            font-size: 28px;
+        .logo-brand {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            direction: ltr;
             margin-bottom: 8px;
-            font-weight: 700;
+        }
+        .logo-wordmark {
+            background: linear-gradient(135deg, #8b5cf6, #1e3a8a);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            line-height: 1;
+            display: inline-block;
+            font-size: 30px;
+            font-weight: 800;
         }
         .logo p {
-            color: #6b7280;
+            color: var(--text-secondary);
             font-size: 14px;
         }
         .step {
             display: none;
-            animation: fadeIn 0.3s ease;
+            animation: fadeIn 0.24s ease;
         }
         .step.active {
             display: block;
         }
         @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(5px); }
+            from { opacity: 0; transform: translateY(6px); }
             to { opacity: 1; transform: translateY(0); }
         }
         .form-group {
-            margin-bottom: 22px;
+            margin-bottom: 18px;
         }
         label {
             display: block;
             margin-bottom: 8px;
-            color: #374151;
-            font-weight: 500;
+            color: var(--text-primary);
+            font-weight: 600;
             font-size: 14px;
+        }
+        .input-wrap {
+            position: relative;
         }
         input[type="text"],
         input[type="password"] {
             width: 100%;
+            min-height: 48px;
             padding: 12px 16px;
-            border: 1px solid #d1d5db;
-            border-radius: 8px;
-            font-size: 15px;
+            border: 1.5px solid var(--border-default);
+            border-radius: 12px;
+            font-size: 16px;
             font-family: 'Vazir', sans-serif;
-            transition: all 0.2s ease;
-            background-color: #f9fafb;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+            background-color: #F8FAFC;
+            color: var(--text-primary);
+        }
+        .input-wrap input[type="password"],
+        .input-wrap input[type="text"] {
+            padding-left: 50px;
         }
         input:focus {
             outline: none;
-            border-color: #4f46e5;
-            background-color: #ffffff;
-            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+            border-color: var(--primary);
+            background-color: #FFFFFF;
+            box-shadow: 0 0 0 3px var(--primary-soft);
+        }
+        .password-toggle {
+            position: absolute;
+            left: 4px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 44px;
+            height: 44px;
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            font-size: 16px;
+        }
+        .password-toggle:hover {
+            color: var(--primary-dark);
+            background: var(--primary-soft);
         }
         .cafe-list {
             display: flex;
             flex-direction: column;
-            gap: 12px;
+            gap: 10px;
         }
         .cafe-option {
-            padding: 16px;
-            border: 1px solid #e5e7eb;
-            border-radius: 10px;
+            min-height: 56px;
+            padding: 14px 16px;
+            border: 1.5px solid var(--border-default);
+            border-radius: 14px;
             cursor: pointer;
-            transition: all 0.2s ease;
-            text-align: center;
-            background: #ffffff;
-            color: #374151;
-            font-weight: 500;
+            transition: all 0.18s ease;
+            background: #FFFFFF;
+            color: var(--text-primary);
+            font-weight: 600;
+            font-size: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .cafe-option-main {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .cafe-option-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: var(--primary-soft);
+            color: var(--primary-dark);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 15px;
+            flex-shrink: 0;
+        }
+        .cafe-option-chevron {
+            color: var(--text-secondary);
+            font-size: 13px;
         }
         .cafe-option:hover {
-            background: #f9fafb;
-            border-color: #4f46e5;
-            color: #4f46e5;
+            background: #FAF5FF;
+            border-color: var(--primary);
+            color: var(--primary-dark);
         }
         .cafe-option.selected {
-            background: #4f46e5;
-            color: white;
-            border-color: #4f46e5;
-            box-shadow: 0 4px 6px rgba(79, 70, 229, 0.2);
+            background: var(--primary);
+            color: #FFFFFF;
+            border-color: var(--primary);
+            box-shadow: 0 6px 16px rgba(139, 92, 246, 0.25);
+        }
+        .cafe-option.selected .cafe-option-icon {
+            background: rgba(255, 255, 255, 0.2);
+            color: #FFFFFF;
+        }
+        .cafe-option.selected .cafe-option-chevron {
+            color: #FFFFFF;
         }
         .btn {
             width: 100%;
-            padding: 14px;
-            background: #4f46e5;
-            color: white;
+            min-height: 48px;
+            padding: 12px 16px;
+            background: var(--primary);
+            color: #FFFFFF;
             border: none;
-            border-radius: 8px;
+            border-radius: 12px;
             font-size: 16px;
-            font-weight: 500;
+            font-weight: 600;
             cursor: pointer;
             font-family: 'Vazir', sans-serif;
             margin-top: 10px;
-            transition: all 0.2s ease;
+            transition: all 0.18s ease;
         }
         .btn:hover {
-            background: #4338ca;
-            transform: translateY(-1px);
+            background: var(--primary-dark);
         }
-        .btn-secondary {
-            background: #6b7280;
-        }
-        .btn-secondary:hover {
-            background: #4b5563;
+        .btn:active {
+            transform: scale(0.985);
         }
         .back-btn {
-            background: #f3f4f6;
-            color: #4b5563;
-            border: 1px solid #e5e7eb;
+            background: #F1F5F9;
+            color: #475569;
+            border: 1px solid var(--border-default);
         }
         .back-btn:hover {
-            background: #e5e7eb;
-            color: #374151;
+            background: #E2E8F0;
+            color: var(--text-primary);
         }
         .messages {
-            margin-bottom: 20px;
+            margin-bottom: 18px;
         }
         .alert {
-            background: #fee2e2;
-            color: #991b1b;
-            padding: 12px 16px;
-            border-radius: 8px;
-            border: 1px solid #fecaca;
+            background: #FEF2F2;
+            color: #991B1B;
+            padding: 12px 14px;
+            border-radius: 12px;
+            border: 1px solid #FECACA;
             font-size: 14px;
         }
         .step-indicator {
             display: flex;
             justify-content: center;
-            margin-bottom: 25px;
+            align-items: center;
+            margin-bottom: 24px;
+            gap: 8px;
         }
         .step-dot {
             width: 8px;
             height: 8px;
-            border-radius: 50%;
-            background: #e5e7eb;
-            margin: 0 6px;
-            transition: all 0.3s ease;
+            border-radius: 999px;
+            background: #E2E8F0;
+            transition: all 0.25s ease;
         }
         .step-dot.active {
-            background: #4f46e5;
-            transform: scale(1.3);
+            width: 24px;
+            background: var(--primary);
+        }
+        .selected-cafe-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--primary-soft);
+            color: var(--primary-dark);
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 18px;
+        }
+        @media (max-width: 480px) {
+            body {
+                padding: 0;
+                background: var(--bg-card);
+                align-items: stretch;
+            }
+            .login-container {
+                max-width: 100%;
+                min-height: 100dvh;
+                border-radius: 0;
+                border: none;
+                box-shadow: none;
+                padding: calc(36px + env(safe-area-inset-top, 0px)) 20px calc(28px + env(safe-area-inset-bottom, 0px));
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+            }
         }
     </style>
 </head>
 <body>
     <div class="login-container">
         <div class="logo">
-            <div style="display: flex; align-items: center; justify-content: center; gap: 0.5rem; direction: ltr; margin-bottom: 8px;">
-                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="url(#k-gradient)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <div class="logo-brand">
+                <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="url(#k-gradient)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
                     <defs>
                         <linearGradient id="k-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
                             <stop offset="0%" stop-color="#ec4899" />
@@ -190,7 +308,7 @@
                     <path d="M6 4l11 8"></path>
                     <path d="M17 12l-11 8"></path>
                 </svg>
-                <span style="background: linear-gradient(135deg, #8b5cf6, #1e3a8a); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; line-height: 1; display: inline-block; font-size: 28px; font-weight: 700;">Kuker</span>
+                <span class="logo-wordmark">Kuker</span>
             </div>
             <p>سیستم سفارش‌گذاری کافه و رستوران</p>
         </div>
@@ -217,11 +335,15 @@
 
         <!-- مرحله 1: انتخاب کافه -->
         <div class="step active" id="step1">
-            <h3 style="text-align: center; margin-bottom: 20px; color: #1f2937; font-weight: 500; font-size: 16px;">انتخاب کافه یا رستوران</h3>
+            <h3 style="text-align: center; margin-bottom: 18px; color: var(--text-primary); font-weight: 700; font-size: 16px;">انتخاب کافه یا رستوران</h3>
             <div class="cafe-list">
                 {% for cafe in cafes %}
-                <div class="cafe-option" data-cafe="{{ cafe.code }}">
-                    {{ cafe.name }}
+                <div class="cafe-option" data-cafe="{{ cafe.code }}" data-cafe-name="{{ cafe.name }}" role="button" tabindex="0">
+                    <span class="cafe-option-main">
+                        <span class="cafe-option-icon"><i class="fas fa-store"></i></span>
+                        <span>{{ cafe.name }}</span>
+                    </span>
+                    <i class="fas fa-chevron-left cafe-option-chevron"></i>
                 </div>
                 {% endfor %}
             </div>
@@ -229,6 +351,12 @@
 
         <!-- مرحله 2: ورود اطلاعات -->
         <div class="step" id="step2">
+            <div style="text-align: center;">
+                <span class="selected-cafe-badge" id="selected-cafe-badge" style="display: none;">
+                    <i class="fas fa-store"></i>
+                    <span id="selected-cafe-label"></span>
+                </span>
+            </div>
             <form id="login-form" method="post">
                 {% csrf_token %}
                 <input type="hidden" id="selected-cafe" name="cafe_code" value="">
@@ -239,33 +367,54 @@
                 </div>
                 <div class="form-group">
                     <label for="password">رمز عبور</label>
-                    <input type="password" id="password" name="password" required>
+                    <div class="input-wrap">
+                        <input type="password" id="password" name="password" autocomplete="current-password" required>
+                        <button type="button" class="password-toggle" id="togglePasswordBtn" aria-label="نمایش یا مخفی کردن رمز عبور">
+                            <i class="fas fa-eye" id="togglePasswordIcon"></i>
+                        </button>
+                    </div>
                 </div>
-                <button type="submit" class="btn">ورود</button>
-                <button type="button" class="btn back-btn" onclick="goToStep(1)">بازگشت</button>
+                <button type="submit" class="btn">ورود به سیستم</button>
+                <button type="button" class="btn back-btn" onclick="goToStep(1)">تغییر کافه</button>
             </form>
         </div>
 
-        <!-- مرحله 3: در حال ورود (اختیاری) -->
+        <!-- مرحله 3: در حال ورود -->
         <div class="step" id="step3">
-            <div style="text-align: center;">
+            <div style="text-align: center; padding: 24px 0; color: var(--text-secondary);">
+                <i class="fas fa-circle-notch fa-spin" style="font-size: 28px; color: var(--primary); margin-bottom: 12px; display: block;"></i>
                 <p>در حال ورود...</p>
             </div>
         </div>
-
     </div>
 
     <script>
         let selectedCafe = '';
 
-        // انتخاب کافه
+        function selectCafeOption(option) {
+            document.querySelectorAll('.cafe-option').forEach(opt => opt.classList.remove('selected'));
+            option.classList.add('selected');
+            selectedCafe = option.getAttribute('data-cafe');
+            const cafeName = option.getAttribute('data-cafe-name') || selectedCafe;
+            document.getElementById('selected-cafe').value = selectedCafe;
+            const badge = document.getElementById('selected-cafe-badge');
+            const label = document.getElementById('selected-cafe-label');
+            if (badge && label) {
+                label.textContent = cafeName;
+                badge.style.display = 'inline-flex';
+            }
+            setTimeout(() => goToStep(2), 220);
+        }
+
         document.querySelectorAll('.cafe-option').forEach(option => {
             option.addEventListener('click', function() {
-                document.querySelectorAll('.cafe-option').forEach(opt => opt.classList.remove('selected'));
-                this.classList.add('selected');
-                selectedCafe = this.getAttribute('data-cafe');
-                document.getElementById('selected-cafe').value = selectedCafe;
-                setTimeout(() => goToStep(2), 300);
+                selectCafeOption(this);
+            });
+            option.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    selectCafeOption(this);
+                }
             });
         });
 
@@ -274,14 +423,29 @@
             document.querySelectorAll('.step-dot').forEach(d => d.classList.remove('active'));
             document.getElementById('step' + step).classList.add('active');
             document.getElementById('step' + step + '-dot').classList.add('active');
+            if (step === 2) {
+                const usernameInput = document.getElementById('username');
+                if (usernameInput) {
+                    setTimeout(() => usernameInput.focus(), 120);
+                }
+            }
         }
 
-        // اگر فرم submit شود، به مرحله 3 برو
+        const togglePasswordBtn = document.getElementById('togglePasswordBtn');
+        const passwordInput = document.getElementById('password');
+        const togglePasswordIcon = document.getElementById('togglePasswordIcon');
+        if (togglePasswordBtn && passwordInput && togglePasswordIcon) {
+            togglePasswordBtn.addEventListener('click', function() {
+                const isPassword = passwordInput.type === 'password';
+                passwordInput.type = isPassword ? 'text' : 'password';
+                togglePasswordIcon.classList.toggle('fa-eye', !isPassword);
+                togglePasswordIcon.classList.toggle('fa-eye-slash', isPassword);
+            });
+        }
+
         document.getElementById('login-form').addEventListener('submit', function() {
             goToStep(3);
         });
     </script>
 </body>
 </html>
-
-

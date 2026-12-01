@@ -344,9 +344,15 @@
 
     function renderItemsTable() {
         const tbody = document.getElementById('itemsTableBody');
+        const mobileList = document.getElementById('itemsMobileList');
         const emptyState = document.getElementById('emptyState');
+        const stickyCount = document.getElementById('stickyItemCount');
 
         tbody.innerHTML = '';
+        if (mobileList) mobileList.innerHTML = '';
+        if (stickyCount) {
+            stickyCount.textContent = items.length === 0 ? '۰ قلم' : `${items.length.toLocaleString('fa-IR')} قلم`;
+        }
 
         if (items.length === 0) {
             emptyState.style.display = 'block';
@@ -378,6 +384,28 @@
                 </td>
             `;
             tbody.appendChild(tr);
+
+            if (mobileList) {
+                const card = document.createElement('article');
+                card.className = 'ui-mcard';
+                card.innerHTML = `
+                    <div class="ui-mcard-head">
+                        <div>
+                            <div class="ui-mcard-title">${escapeHtml(displayName)}</div>
+                            ${item.description ? `<div class="ui-mcard-sub">${escapeHtml(item.description)}</div>` : ''}
+                        </div>
+                        <span class="ui-pill is-accent ui-num">${escapeHtml(fmtQty(item.quantity))} ${escapeHtml(item.unit)}</span>
+                    </div>
+                    ${stockHtml ? `<div>${stockHtml}</div>` : ''}
+                    <div class="ui-mcard-foot">
+                        <div class="ui-mcard-actions">
+                            <button type="button" class="ui-btn ui-btn-ghost" onclick="editItem(${item.id})"><i class="fas fa-pen"></i> ویرایش</button>
+                            <button type="button" class="ui-btn ui-btn-danger" onclick="deleteItem(${item.id})"><i class="fas fa-trash"></i> حذف</button>
+                        </div>
+                    </div>
+                `;
+                mobileList.appendChild(card);
+            }
         });
     }
 

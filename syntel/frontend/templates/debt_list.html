@@ -2,6 +2,7 @@
 {% load static custom_filters %}
 
 {% block title %}لیست بدهی تأمین‌کنندگان{% endblock %}
+{% block mobile_title %}بدهی تأمین‌کنندگان{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/jalali_date_group.css' %}">
@@ -190,7 +191,52 @@
     </section>
 
     <!-- لیست بدهی‌های در انتظار پرداخت -->
-    <section class="ui-table-card">
+    <div class="ui-mobile-list">
+        {% for debt in pending_debts %}
+        <article class="ui-mcard">
+            <div class="ui-mcard-head">
+                <div>
+                    <div class="ui-mcard-title">{{ debt.company }}</div>
+                    <div class="ui-mcard-sub ui-num">{{ debt.debt_date|jalali_date }}</div>
+                </div>
+                {% if debt.priority == 'high' %}<span class="ui-pill is-danger">بالا</span>
+                {% elif debt.priority == 'low' %}<span class="ui-pill is-info">پایین</span>
+                {% else %}<span class="ui-pill is-warn">متوسط</span>{% endif %}
+            </div>
+            <div class="ui-mcard-grid">
+                <div class="ui-mcard-kv">
+                    <span class="ui-mcard-k">مبلغ باقی‌مانده</span>
+                    <span class="ui-mcard-v ui-num" data-fa>{{ debt.remaining_amt|floatformat:"0" }} تومان</span>
+                </div>
+                {% if debt.paid_sum > 0 %}
+                <div class="ui-mcard-kv">
+                    <span class="ui-mcard-k">پرداخت‌شده</span>
+                    <span class="ui-mcard-v ui-num">{{ debt.paid_sum|floatformat:"0" }} تومان</span>
+                </div>
+                {% endif %}
+            </div>
+            {% if debt.description %}<div class="ui-mcard-sub">{{ debt.description }}</div>{% endif %}
+            <div class="ui-mcard-foot">
+                <div class="ui-mcard-actions">
+                    <a href="{% url 'debt_edit' cafe_code=cafe_code debt_id=debt.id %}" class="ui-btn ui-btn-ghost">
+                        <i class="fas fa-edit"></i> ویرایش
+                    </a>
+                    <form method="post" action="{% url 'debt_delete' cafe_code=cafe_code debt_id=debt.id %}" style="flex:1;display:flex;"
+                          onsubmit="return confirm('بدهی تأمین‌کننده {{ debt.company|escapejs }} حذف شود؟');">
+                        {% csrf_token %}
+                        <button type="submit" class="ui-btn ui-btn-danger" style="width:100%;">
+                            <i class="fas fa-trash"></i> حذف
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </article>
+        {% empty %}
+        <div class="ui-card"><div class="ui-empty"><i class="fas fa-inbox"></i> بدهی در انتظار پرداختی وجود ندارد</div></div>
+        {% endfor %}
+    </div>
+
+    <section class="ui-table-card ui-desktop-table">
         <div class="ui-card-head">
             <h2 class="ui-card-title">
                 <i class="fas fa-list"></i>

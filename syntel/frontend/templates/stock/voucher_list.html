@@ -2,6 +2,12 @@
 {% load static custom_filters %}
 
 {% block title %}لیست حواله‌های انبار - Kuker{% endblock %}
+{% block mobile_title %}حواله‌های انبار{% endblock %}
+{% block mobile_header_actions %}
+<a href="{% url 'voucher_create' cafe_code=cafe_code voucher_type='receipt' %}" class="mobile-header-btn" aria-label="ثبت حواله جدید" title="ثبت حوالهٔ جدید">
+    <i class="fas fa-plus"></i>
+</a>
+{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/jalali_date_group.css' %}">
@@ -150,9 +156,61 @@
         </div>
     </form>
 
-    <!-- جدول -->
+    <!-- لیست موبایل + جدول -->
+    <div class="ui-mobile-list">
+        {% for v in page_obj %}
+        <article class="ui-mcard">
+            <div class="ui-mcard-head">
+                <div>
+                    <div class="ui-mcard-title mono">{{ v.voucher_number }}</div>
+                    <div class="ui-mcard-sub">{{ v.get_voucher_type_display }} · {{ v.date|jalali_datetime }}</div>
+                </div>
+                <span class="ui-pill {% if v.status == 'finalized' or v.status == 'approved' %}is-ok{% elif v.status == 'submitted' %}is-warn{% elif v.status == 'reversed' %}is-danger{% else %}is-muted{% endif %}">
+                    {{ v.get_status_display }}
+                </span>
+            </div>
+            <div class="ui-mcard-grid">
+                <div class="ui-mcard-kv">
+                    <span class="ui-mcard-k">انبار</span>
+                    <span class="ui-mcard-v">
+                        {% if v.source_warehouse %}{{ v.source_warehouse.name }}{% endif %}
+                        {% if v.source_warehouse and v.destination_warehouse %} ← {% endif %}
+                        {% if v.destination_warehouse %}{{ v.destination_warehouse.name }}{% endif %}
+                        {% if not v.source_warehouse and not v.destination_warehouse %}—{% endif %}
+                    </span>
+                </div>
+                <div class="ui-mcard-kv">
+                    <span class="ui-mcard-k">اقلام</span>
+                    <span class="ui-mcard-v ui-num">{{ v.items.count }} قلم</span>
+                </div>
+            </div>
+            <div class="ui-mcard-foot">
+                <div class="ui-mcard-actions">
+                    <a href="{% url 'voucher_detail' cafe_code=cafe_code voucher_id=v.id %}" class="ui-btn ui-btn-ghost">
+                        <i class="fas fa-eye"></i> مشاهده
+                    </a>
+                    {% if can_edit_vouchers %}
+                        {% if v.status == 'draft' or v.status == 'submitted' or v.status == 'finalized' and not v.reversed_at and not v.reverses_id %}
+                        <a href="{% url 'voucher_edit' cafe_code=cafe_code voucher_id=v.id %}" class="ui-btn ui-btn-primary">
+                            <i class="fas fa-pen"></i> ویرایش
+                        </a>
+                        {% endif %}
+                    {% endif %}
+                </div>
+            </div>
+        </article>
+        {% empty %}
+        <div class="ui-card">
+            <div class="ui-empty">
+                <i class="fas fa-file-invoice"></i>
+                <div style="color:var(--text-primary);font-size:0.96rem;font-weight:800;margin-bottom:0.35rem;">هیچ حواله‌ای یافت نشد</div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
     <section class="ui-table-card">
-        <div class="ui-table-scroll">
+        <div class="ui-table-scroll ui-desktop-table">
             <table class="ui-table">
                 <thead>
                     <tr>

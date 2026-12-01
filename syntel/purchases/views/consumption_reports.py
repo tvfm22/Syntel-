@@ -13,6 +13,7 @@ from ..models import PurchaseItem
 from ..models import StockRequest
 from ..models import StockTransaction
 from ..models import WarehouseRequest
+from ..models import WarehouseVoucherItem
 from ..numbering import request_number as request_number_for
 from ..services.units import smallest_unit_of
 from .helpers import _fmt2
@@ -27,6 +28,7 @@ from datetime import datetime
 from datetime import timedelta
 from decimal import Decimal
 from decimal import ROUND_HALF_UP
+from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
@@ -222,24 +224,116 @@ def _estimate_consumption_cost(qty, tx_unit_name, price_info):
     return estimated_cost, unit_price_in_tx_unit, tx_unit
 
 
-def _collect_consumption_deliveries(cafe, start_dt=None, end_dt=None, product_id=None):
-    """استخراج و نرمال‌سازی تمامی تحویل‌های خروجی انبار (`StockTransaction` با `transaction_type='out'`).
+_CONSUMPTION_VOUCHER_TYPES = ('issue', 'waste', 'sale', 'direct_delivery', 'transfer')
 
-    - تخصیص‌های بازگشایی‌شده (`officer_assignment_reopen`) و حواله‌های برگشت‌خورده (`reversed`)
-      به صورت خودکار فیلتر می‌شوند تا فقط تحویل‌های واقعی محاسبه شوند.
-    - بخش تحویل‌گیرنده (`section_name`, `department_id`) برای همه مسیرها (`officer_assignment`,
-      `purchase_item`, `warehouse_request`, `stock_request`, `warehouse_voucher`) استخراج می‌شود.
+
+def _resolve_voucher_section(voucher, dept_by_name):
+    """تعیین نام سکشن و شناسهٔ بخش برای یک حوالهٔ انبار."""
+    dept_id = None
+    if voucher.department_id and voucher.department:
+        section_name = voucher.department.name
+        dept_id = voucher.department_id
+    elif voucher.voucher_type == 'waste':
+        section_name = 'ضایعات'
+    elif voucher.voucher_type == 'sale':
+        section_name = 'فروش'
+    elif voucher.voucher_type == 'return':
+        section_name = 'مرجوعی به تامین‌کننده'
+    elif voucher.created_by:
+        section_name = _item_section_name(voucher.created_by)
+        dept_id = getattr(voucher.created_by, 'department_id', None)
+    else:
+        section_name = 'حواله خروج'
+
+    if not dept_id and section_name in dept_by_name:
+        dept_id = dept_by_name[section_name]
+    return section_name, dept_id
+
+
+def _build_delivery_row(
+    *,
+    row_id,
+    product,
+    warehouse_name,
+    section_name,
+    dept_id,
+    requester_name,
+    officer_name,
+    ref_label,
+    description,
+    quantity,
+    unit_name,
+    created_at,
+    pricing_map,
+):
+    """ساخت ردیف استاندارد تحویل/مصرف برای گزارش مصرف و API سوابق کالا."""
+    cat = product.category
+    cat_id = cat.id if cat else None
+    parent_cat_id = cat.parent_id if (cat and cat.parent_id) else None
+    if cat:
+        cat_name = f'{cat.parent.name} / {cat.name}' if cat.parent else cat.name
+    else:
+        cat_name = 'بدون دسته‌بندی'
+
+    p_price_info = pricing_map.get(product.id) or {}
+    est_cost, unit_price_tx, price_unit_tx = _estimate_consumption_cost(
+        quantity, unit_name, p_price_info
+    )
+
+    local_dt = timezone.localtime(created_at) if timezone.is_aware(created_at) else created_at
+    jalali_date = _format_jalali_date(local_dt)
+    time_str = local_dt.strftime('%H:%M')
+
+    return {
+        'id': row_id,
+        'product_id': product.id,
+        'product_name': product.name,
+        'category_id': cat_id,
+        'parent_category_id': parent_cat_id,
+        'category_name': cat_name,
+        'warehouse_name': warehouse_name,
+        'section_name': section_name,
+        'department_id': dept_id,
+        'requester_name': requester_name,
+        'officer_name': officer_name,
+        'ref_label': ref_label,
+        'description': description or '',
+        'quantity': quantity,
+        'unit_name': unit_name,
+        'estimated_cost': est_cost,
+        'unit_price': unit_price_tx,
+        'price_unit': price_unit_tx,
+        'created_at': local_dt,
+        'date': local_dt.date(),
+        'jalali_date': jalali_date,
+        'time_str': time_str,
+        'jalali_datetime': f'{jalali_date} - {time_str}',
+    }
+
+
+def _collect_consumption_deliveries(cafe, start_dt=None, end_dt=None, product_id=None):
+    """استخراج و نرمال‌سازی تمامی تحویل‌های خروجی انبار و حواله‌های مصرف نهایی‌شده.
+
+    - تراکنش‌های غیرحواله‌ای (`voucher__isnull=True`) از `StockTransaction(transaction_type='out')`
+      خوانده می‌شوند و تخصیص‌های بازگشایی‌شده (`officer_assignment_reopen`) در کل تاریخچه
+      تطبیق و خنثی می‌گردند تا تحویل‌های بازگشایی‌شده (حتی در بازه‌های تاریخی مختلف) حذف شوند.
+    - حواله‌های انبار مستقیم از اقلامِ فعلیِ `WarehouseVoucherItem` برای حواله‌های نهایی‌شده و
+      برگشت‌نخورده خوانده می‌شوند تا هرگونه ویرایش حوالهٔ نهایی‌شده (افزایش، کاهش، حذف قلم،
+      تحویل مستقیم، تغییر بخش یا تاریخ) بلافاصله و برای سوابق گذشته نیز دقیقاً منعکس شود.
     """
-    qs = StockTransaction.objects.filter(transaction_type='out').select_related(
-        'stock_item__product__category__parent',
-        'stock_item__product__unit',
-        'stock_item__warehouse',
-        'unit',
-        'voucher__department',
-        'voucher__destination_warehouse',
-        'voucher__created_by__department',
-        'created_by__department',
-    ).prefetch_related('stock_item__product__departments')
+    qs = (
+        StockTransaction.objects
+        .filter(transaction_type='out', voucher__isnull=True)
+        .exclude(reference_type__in=('warehouse_voucher', 'warehouse_voucher_edit'))
+        .select_related(
+            'stock_item__product__category__parent',
+            'stock_item__product__unit',
+            'stock_item__warehouse',
+            'unit',
+            'created_by__department',
+        )
+        .prefetch_related('stock_item__product__departments')
+    )
     if cafe is not None:
         qs = qs.filter(stock_item__warehouse__cafe=cafe)
     if start_dt is not None:
@@ -250,12 +344,47 @@ def _collect_consumption_deliveries(cafe, start_dt=None, end_dt=None, product_id
         qs = qs.filter(stock_item__product_id=product_id)
 
     txs = list(qs.order_by('-created_at', '-id'))
-    if not txs:
+
+    v_qs = (
+        WarehouseVoucherItem.objects
+        .filter(
+            voucher__status='finalized',
+            voucher__reverses__isnull=True,
+            voucher__reversed_at__isnull=True,
+            voucher__voucher_type__in=_CONSUMPTION_VOUCHER_TYPES,
+            base_quantity__gt=0,
+        )
+        .exclude(voucher__voucher_type='transfer', voucher__department__isnull=True)
+        .select_related(
+            'voucher__department',
+            'voucher__source_warehouse',
+            'voucher__destination_warehouse',
+            'voucher__created_by__department',
+            'product__category__parent',
+            'product__unit',
+            'stock_item__product__category__parent',
+            'stock_item__product__unit',
+            'stock_item__warehouse',
+            'stock_item__unit',
+            'unit',
+        )
+    )
+    if cafe is not None:
+        v_qs = v_qs.filter(voucher__cafe=cafe)
+    if start_dt is not None:
+        v_qs = v_qs.filter(voucher__date__gte=start_dt)
+    if end_dt is not None:
+        v_qs = v_qs.filter(voucher__date__lte=end_dt)
+    if product_id is not None:
+        v_qs = v_qs.filter(Q(product_id=product_id) | Q(stock_item__product_id=product_id))
+
+    vitems = list(v_qs.order_by('-voucher__date', '-id'))
+
+    if not txs and not vitems:
         return [], {}
 
-    # شناسایی تخصیص‌های بازگشایی‌شده تا از گزارش مصرف حذف شوند:
-    # به ازای هر قلم فقط به تعداد تراکنش‌های بازگشایی‌شده، قدیمی‌ترین تراکنش‌های خروج متناظر خنثی می‌شوند
-    # تا تحویل‌های سالمِ بعدیِ همان PurchaseItem حذف نشوند.
+    # شناسایی تخصیص‌های بازگشایی‌شده از کل تاریخچهٔ آن اقلام (بدون وابستگی به فیلتر بازه زمانی)
+    # تا اگر خروجِ قدیمی‌تر خارج از بازه و بازگشایی شده باشد، خروجِ سالمِ داخل بازه اشتباهاً خنثی نشود.
     oa_ref_ids = {
         tx.reference_id for tx in txs
         if tx.reference_type == 'officer_assignment' and tx.reference_id
@@ -273,13 +402,18 @@ def _collect_consumption_deliveries(cafe, start_dt=None, end_dt=None, product_id
         reopen_counts = Counter(reopen_qs.values_list('reference_id', flat=True))
 
         if reopen_counts:
-            # txs به صورت نزولی (-created_at, -id) مرتب است، پس پیمایش معکوس از قدیمی‌ترین شروع می‌کند
+            all_oa_out_qs = StockTransaction.objects.filter(
+                transaction_type='out',
+                reference_type='officer_assignment',
+                reference_id__in=reopen_counts.keys(),
+            )
+            if cafe is not None:
+                all_oa_out_qs = all_oa_out_qs.filter(stock_item__warehouse__cafe=cafe)
             remaining = dict(reopen_counts)
-            for tx in reversed(txs):
-                if tx.reference_type == 'officer_assignment' and tx.reference_id in remaining:
-                    if remaining[tx.reference_id] > 0:
-                        neutralized_tx_ids.add(tx.id)
-                        remaining[tx.reference_id] -= 1
+            for tx_id, ref_id in all_oa_out_qs.order_by('created_at', 'id').values_list('id', 'reference_id'):
+                if remaining.get(ref_id, 0) > 0:
+                    neutralized_tx_ids.add(tx_id)
+                    remaining[ref_id] -= 1
 
         # اگر تمام تخصیص‌های انبار یک قلم در وضعیت reopened باشند
         active_oa_item_ids = set(
@@ -341,6 +475,10 @@ def _collect_consumption_deliveries(cafe, start_dt=None, end_dt=None, product_id
     for tx in txs:
         if tx.stock_item_id and tx.stock_item and tx.stock_item.product_id:
             products_seen[tx.stock_item.product_id] = tx.stock_item.product
+    for vi in vitems:
+        prod = vi.product or (vi.stock_item.product if vi.stock_item_id and vi.stock_item else None)
+        if prod is not None:
+            products_seen[prod.id] = prod
 
     pricing_map = _build_product_pricing_map(products_seen.values(), cafe=cafe)
 
@@ -351,15 +489,6 @@ def _collect_consumption_deliveries(cafe, start_dt=None, end_dt=None, product_id
             tx.reference_type == 'officer_assignment' and tx.reference_id in fully_reopened_item_ids
         ):
             continue
-
-        # ۲) حذف حواله‌های برگشت‌خورده یا معکوس‌کننده
-        voucher = tx.voucher
-        if voucher is not None:
-            if voucher.status == 'reversed' or voucher.reverses_id is not None:
-                continue
-            # حواله انتقال بین انبارها مصرف نهایی سکشن نیست مگر مقصد بخش باشد
-            if voucher.voucher_type == 'transfer' and not voucher.department_id:
-                continue
 
         si = tx.stock_item
         product = si.product if si else None
@@ -410,24 +539,6 @@ def _collect_consumption_deliveries(cafe, start_dt=None, end_dt=None, product_id
                 dept_id = getattr(req_user, 'department_id', None)
                 requester_name = (req_user.get_full_name() or req_user.username) if req_user else '—'
                 ref_label = f'تامین انبار {sr.id}'
-        elif voucher is not None:
-            if voucher.department_id and voucher.department:
-                section_name = voucher.department.name
-                dept_id = voucher.department_id
-            elif voucher.voucher_type == 'waste':
-                section_name = 'ضایعات'
-            elif voucher.voucher_type == 'sale':
-                section_name = 'فروش'
-            elif voucher.voucher_type == 'return':
-                section_name = 'مرجوعی به تامین‌کننده'
-            elif voucher.created_by:
-                section_name = _item_section_name(voucher.created_by)
-                dept_id = getattr(voucher.created_by, 'department_id', None)
-            else:
-                section_name = 'حواله خروج'
-            if voucher.created_by:
-                requester_name = voucher.created_by.get_full_name() or voucher.created_by.username
-            ref_label = f'حواله {voucher.voucher_number}'
         else:
             product_depts = list(product.departments.all())
             if len(product_depts) == 1:
@@ -453,49 +564,69 @@ def _collect_consumption_deliveries(cafe, start_dt=None, end_dt=None, product_id
             if (si and si.warehouse_id and si.warehouse) else '—'
         )
 
-        cat = product.category
-        cat_id = cat.id if cat else None
-        parent_cat_id = cat.parent_id if (cat and cat.parent_id) else None
-        if cat:
-            cat_name = f'{cat.parent.name} / {cat.name}' if cat.parent else cat.name
-        else:
-            cat_name = 'بدون دسته‌بندی'
+        deliveries.append(_build_delivery_row(
+            row_id=tx.id,
+            product=product,
+            warehouse_name=warehouse_name,
+            section_name=section_name,
+            dept_id=dept_id,
+            requester_name=requester_name,
+            officer_name=officer_name,
+            ref_label=ref_label,
+            description=tx.description or '',
+            quantity=tx.quantity,
+            unit_name=unit_name,
+            created_at=tx.created_at,
+            pricing_map=pricing_map,
+        ))
 
-        p_price_info = pricing_map.get(product.id) or {}
-        est_cost, unit_price_tx, price_unit_tx = _estimate_consumption_cost(
-            tx.quantity, unit_name, p_price_info
+    for vi in vitems:
+        voucher = vi.voucher
+        si = vi.stock_item
+        product = vi.product or (si.product if si else None)
+        if product is None:
+            continue
+
+        unit_name = ''
+        if vi.unit_id and vi.unit:
+            unit_name = vi.unit.name
+        elif si and si.unit_id and si.unit:
+            unit_name = si.unit.name
+        elif product.unit_id and product.unit:
+            unit_name = product.unit.name
+        elif product.smallest_unit:
+            unit_name = product.smallest_unit
+        unit_name = (unit_name or 'عدد').strip()
+
+        section_name, dept_id = _resolve_voucher_section(voucher, dept_by_name)
+        creator_name = (
+            (voucher.created_by.get_full_name() or voucher.created_by.username)
+            if voucher.created_by else '—'
         )
+        wh = (
+            voucher.destination_warehouse
+            if voucher.voucher_type == 'direct_delivery'
+            else (voucher.source_warehouse or (si.warehouse if si else None))
+        )
+        warehouse_name = wh.name if wh else '—'
 
-        local_dt = timezone.localtime(tx.created_at) if timezone.is_aware(tx.created_at) else tx.created_at
-        jalali_date = _format_jalali_date(local_dt)
-        time_str = local_dt.strftime('%H:%M')
+        deliveries.append(_build_delivery_row(
+            row_id=f'vitem-{vi.id}',
+            product=product,
+            warehouse_name=warehouse_name,
+            section_name=section_name,
+            dept_id=dept_id,
+            requester_name=creator_name,
+            officer_name=creator_name,
+            ref_label=f'حواله {voucher.voucher_number}',
+            description=vi.description or voucher.description or '',
+            quantity=vi.base_quantity,
+            unit_name=unit_name,
+            created_at=voucher.date,
+            pricing_map=pricing_map,
+        ))
 
-        deliveries.append({
-            'id': tx.id,
-            'product_id': product.id,
-            'product_name': product.name,
-            'category_id': cat_id,
-            'parent_category_id': parent_cat_id,
-            'category_name': cat_name,
-            'warehouse_name': warehouse_name,
-            'section_name': section_name,
-            'department_id': dept_id,
-            'requester_name': requester_name,
-            'officer_name': officer_name,
-            'ref_label': ref_label,
-            'description': tx.description or '',
-            'quantity': tx.quantity,
-            'unit_name': unit_name,
-            'estimated_cost': est_cost,
-            'unit_price': unit_price_tx,
-            'price_unit': price_unit_tx,
-            'created_at': local_dt,
-            'date': local_dt.date(),
-            'jalali_date': jalali_date,
-            'time_str': time_str,
-            'jalali_datetime': f'{jalali_date} - {time_str}',
-        })
-
+    deliveries.sort(key=lambda r: r['created_at'], reverse=True)
     return deliveries, pricing_map
 
 
