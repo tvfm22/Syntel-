@@ -26,12 +26,15 @@ from .models import (
     PaymentAccount,
     PaymentAllocation,
     PaymentLocation,
+    PeriodInventoryCount,
+    PeriodWarehouseAuditMode,
     PriceHistory,
     Product,
     ProductPriceEntry,
     PurchaseItem,
     PurchaseOrder,
     PurchaseRequest,
+    ReconciliationPeriod,
     StockItem,
     StockTransaction,
     Supplier,
@@ -116,10 +119,10 @@ class UnitAdmin(admin.ModelAdmin):
 
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
-    list_display = ('name', 'cafe', 'category', 'unit', 'min_stock', 'current_stock', 'is_active', 'is_complete')
-    list_filter = ('cafe', 'is_active', 'is_complete', 'category', 'created_at')
-    list_select_related = ('cafe', 'category', 'unit')
-    raw_id_fields = ('category', 'unit')
+    list_display = ('name', 'cafe', 'category', 'unit', 'destination_warehouse', 'min_stock', 'current_stock', 'is_active', 'is_complete')
+    list_filter = ('cafe', 'is_active', 'is_complete', 'destination_warehouse', 'category', 'created_at')
+    list_select_related = ('cafe', 'category', 'unit', 'destination_warehouse')
+    raw_id_fields = ('category', 'unit', 'destination_warehouse')
     readonly_fields = ('current_stock',)
     search_fields = ('name', 'description')
     list_editable = ('is_active',)
@@ -127,7 +130,7 @@ class ProductAdmin(admin.ModelAdmin):
     filter_horizontal = ('departments',)
     fieldsets = (
         ('اطلاعات پایه', {
-            'fields': ('cafe', 'name', 'category', 'unit', 'departments', 'is_active', 'is_complete')
+            'fields': ('cafe', 'name', 'category', 'unit', 'destination_warehouse', 'departments', 'is_active', 'is_complete')
         }),
         ('قیمت‌گذاری و موجودی', {
             'fields': ('base_unit_price', 'smallest_unit', 'current_stock', 'min_stock')
@@ -327,9 +330,10 @@ class OfficerAssignmentAdmin(admin.ModelAdmin):
 
 @admin.register(MenuSection)
 class MenuSectionAdmin(admin.ModelAdmin):
-    list_display = ('name', 'kind', 'cafe', 'display_order', 'is_active')
+    list_display = ('name', 'kind', 'cafe', 'department', 'display_order', 'is_active')
     list_filter = ('kind', 'cafe', 'is_active')
-    list_select_related = ('cafe',)
+    list_select_related = ('cafe', 'department')
+    raw_id_fields = ('department',)
     search_fields = ('name',)
     ordering = ('cafe', 'kind', 'display_order', 'name')
 
@@ -442,3 +446,34 @@ class AssetAuditItemAdmin(admin.ModelAdmin):
     list_select_related = ('audit', 'asset', 'asset_unit')
     raw_id_fields = ('audit', 'asset', 'asset_unit')
     search_fields = ('audit__title', 'asset__name', 'asset_unit__asset_tag')
+
+
+@admin.register(ReconciliationPeriod)
+class ReconciliationPeriodAdmin(admin.ModelAdmin):
+    list_display = ('title', 'cafe', 'period_start', 'period_end', 'status', 'cogs_report', 'previous_period', 'finalized_at')
+    list_filter = ('cafe', 'status', 'period_end')
+    list_select_related = ('cafe', 'cogs_report', 'previous_period', 'created_by', 'finalized_by')
+    raw_id_fields = ('cogs_report', 'previous_period', 'created_by', 'finalized_by')
+    search_fields = ('title', 'notes', 'cafe__name')
+    ordering = ('-period_end', '-id')
+    date_hierarchy = 'period_end'
+
+
+@admin.register(PeriodInventoryCount)
+class PeriodInventoryCountAdmin(admin.ModelAdmin):
+    list_display = ('period', 'phase', 'scope', 'department', 'warehouse', 'product', 'prep_item', 'quantity', 'unit', 'source', 'counted_at')
+    list_filter = ('period__cafe', 'phase', 'scope', 'source')
+    list_select_related = ('period', 'period__cafe', 'department', 'warehouse', 'product', 'prep_item', 'counted_by')
+    raw_id_fields = ('period', 'department', 'warehouse', 'product', 'prep_item', 'counted_by')
+    search_fields = ('period__title', 'product__name', 'prep_item__name', 'department__name', 'warehouse__name')
+    ordering = ('-period__period_end', 'phase', 'scope', 'id')
+
+
+@admin.register(PeriodWarehouseAuditMode)
+class PeriodWarehouseAuditModeAdmin(admin.ModelAdmin):
+    list_display = ('period', 'phase', 'warehouse', 'use_physical_count', 'adjustment_voucher')
+    list_filter = ('period__cafe', 'phase', 'use_physical_count')
+    list_select_related = ('period', 'period__cafe', 'warehouse', 'adjustment_voucher')
+    raw_id_fields = ('period', 'warehouse', 'adjustment_voucher')
+    search_fields = ('period__title', 'warehouse__name', 'adjustment_voucher__voucher_number')
+    ordering = ('-period__period_end', 'phase', 'warehouse')

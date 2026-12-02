@@ -3,6 +3,7 @@ COGS, Menu Recipe, and Product Price Entry Models.
 تفکیک‌شده از purchases/models.py برای بهبود ساختار معماری و نگهداری‌پذیری.
 """
 from decimal import Decimal
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 
@@ -22,6 +23,14 @@ class MenuSection(models.Model):
 
     cafe = models.ForeignKey('Cafe', on_delete=models.CASCADE, related_name='menu_sections',
                              verbose_name='کافه', null=True, blank=True)
+    department = models.ForeignKey(
+        'Department',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='menu_sections',
+        verbose_name='سکشن مرتبط',
+    )
     name = models.CharField(max_length=120, verbose_name='نام بخش')
     kind = models.CharField(max_length=10, choices=KIND_CHOICES, default=KIND_DISH,
                             verbose_name='نوع')
@@ -34,6 +43,14 @@ class MenuSection(models.Model):
         verbose_name_plural = 'بخش‌های منو'
         ordering = ['kind', 'display_order', 'name']
         unique_together = [['cafe', 'name', 'kind']]
+
+    def clean(self):
+        super().clean()
+        if self.department_id:
+            if not self.cafe_id:
+                raise ValidationError({'department': 'برای اتصال بخش منو به سکشن، کافه باید مشخص باشد.'})
+            if self.department.cafe_id != self.cafe_id:
+                raise ValidationError({'department': 'سکشن مرتبط باید متعلق به همان کافه باشد.'})
 
     def __str__(self):
         return f'{self.name} ({self.get_kind_display()})'

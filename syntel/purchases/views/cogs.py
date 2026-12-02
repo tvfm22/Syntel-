@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from ..models import CogsReport
 from ..models import CogsReportLine
+from ..models import Department
 from ..models import KukerItem
 from ..models import KukerRecipeLine
 from ..models import MenuSection
@@ -63,7 +64,11 @@ def cogs_menu_list(request):
 
     graph = MenuGraph.from_db(cafe=cafe)
     cost_cache = {}
-    sections = list(MenuSection.objects.filter(cafe=cafe).order_by('kind', 'display_order', 'name'))
+    sections = list(
+        MenuSection.objects.filter(cafe=cafe)
+        .select_related('department')
+        .order_by('kind', 'display_order', 'name')
+    )
 
     rows = []
     for key, it in graph.items.items():
@@ -98,6 +103,19 @@ def cogs_menu_list(request):
         'sections': len(sections),
     }
 
+    sections_payload = [
+        {
+            'id': s.id,
+            'name': s.name,
+            'kind': s.kind,
+            'display_order': s.display_order,
+            'department_id': s.department_id,
+            'department_name': s.department.name if s.department_id and s.department else '',
+        }
+        for s in sections
+    ]
+    departments = list(Department.objects.filter(cafe=cafe, is_active=True).order_by('name'))
+
     context = {
         'cogs_page': 'menu',
         'has_menu': bool(rows),
@@ -105,7 +123,8 @@ def cogs_menu_list(request):
         'prep_groups': prep_groups,
         'stats': stats,
         'sections': sections,
-        'sections_json': json.dumps(_sections_payload(cafe), ensure_ascii=False),
+        'sections_json': json.dumps(sections_payload, ensure_ascii=False),
+        'departments': departments,
         'unit_choices': UNIT_CHOICES,
         'menu_choices': [(s, s.strip()) for s in MENU_CHOICES],
         'prep_section_names': PREP_SECTION_NAMES,
@@ -695,54 +714,114 @@ def cogs_item_cost_history(request, item_id):
 @require_POST
 def cogs_section_save(request):
     cafe = get_cafe_from_request(request)
+    is_json_body = 'application/json' in (request.content_type or '').lower()
+    wants_json = _wants_json(request) or is_json_body
     if cafe is None:
-        return JsonResponse({'ok': False, 'error': 'کافهٔ فعال یافت نشد.'}, status=404) if _wants_json(request) else _back(request)
-    kind = request.POST.get('kind')
-    if kind not in (MenuSection.KIND_DISH, MenuSection.KIND_PREP):
-        kind = MenuSection.KIND_DISH
-    name = (request.POST.get('name') or '').strip()[:120]
-    raw_section_id = request.POST.get('section_id')
-    section_id = _as_int(raw_section_id)
+        return JsonResponse({'ok': False, 'error': 'کافهٔ فعال یافت نشد.'}, status=404) if wants_json else _back(request)
 
-    if raw_section_id and not section_id:
+    data = request.POST
+    if not data and request.body and is_json_body:
+        try:
+            parsed = json.loads(request.body.decode('utf-8'))
+            if not isinstance(parsed, dict):
+                return JsonResponse({'ok': False, 'error': 'داده ارسالی معتبر نیست.'}, status=400)
+            data = parsed
+        except (ValueError, UnicodeDecodeError):
+            return JsonResponse({'ok': False, 'error': 'داده ارسالی معتبر نیست.'}, status=400)
+
+    raw_section_id = data.get('section_id')
+    section_id = _as_int(raw_section_id)
+    if raw_section_id not in (None, '') and not section_id:
         payload = {'ok': False, 'error': 'شناسه بخش معتبر نیست.'}
-        return JsonResponse(payload, status=400) if _wants_json(request) else _back(request)
+        return JsonResponse(payload, status=400) if wants_json else _back(request)
+
+    section = None
+    if section_id:
+        section = MenuSection.objects.filter(cafe=cafe, pk=section_id).first()
+        if section is None:
+            payload = {'ok': False, 'error': 'بخش موردنظر پیدا نشد.'}
+            return JsonResponse(payload, status=404) if wants_json else _back(request)
+
+    kind = data.get('kind')
+    if kind not in (MenuSection.KIND_DISH, MenuSection.KIND_PREP):
+        kind = section.kind if section is not None else MenuSection.KIND_DISH
+
+    if 'name' in data:
+        name = (data.get('name') or '').strip()[:120]
+    elif section is not None and 'department_id' in data:
+        name = section.name
+    else:
+        name = ''
 
     if not name:
         payload = {'ok': False, 'error': 'نام بخش الزامی است.'}
-        return JsonResponse(payload, status=400) if _wants_json(request) else _back(request)
+        return JsonResponse(payload, status=400) if wants_json else _back(request)
+
+    has_dept_key = 'department_id' in data
+    department = None
+    if has_dept_key:
+        raw_dept_id = data.get('department_id')
+        if raw_dept_id not in (None, '') and str(raw_dept_id).strip() != '':
+            dept_id = _as_int(raw_dept_id)
+            if not dept_id:
+                payload = {'ok': False, 'error': 'شناسه سکشن مرتبط معتبر نیست.'}
+                return JsonResponse(payload, status=400) if wants_json else _back(request)
+            try:
+                department = Department.objects.get(id=dept_id, cafe=cafe)
+            except Department.DoesNotExist:
+                payload = {'ok': False, 'error': 'سکشن مرتبط یافت نشد یا متعلق به کافه دیگری است.'}
+                return JsonResponse(payload, status=400) if wants_json else _back(request)
 
     clash = MenuSection.objects.filter(cafe=cafe, kind=kind, name=name)
     if section_id:
         clash = clash.exclude(pk=section_id)
     if clash.exists():
         payload = {'ok': False, 'error': f'بخشی با نام «{name}» از قبل وجود دارد.'}
-        return JsonResponse(payload, status=400) if _wants_json(request) else _back(request)
+        return JsonResponse(payload, status=400) if wants_json else _back(request)
 
-    if section_id:
-        section = MenuSection.objects.filter(cafe=cafe, pk=section_id).first()
-        if section is None:
-            payload = {'ok': False, 'error': 'بخش موردنظر پیدا نشد.'}
-            return JsonResponse(payload, status=404) if _wants_json(request) else _back(request)
+    if section is not None:
         if section.name in PREP_SECTION_NAMES and name != section.name:
             payload = {'ok': False, 'error': 'بخش‌های ثابت آماده‌سازی قابل تغییر نام نیستند.'}
-            if _wants_json(request):
+            if wants_json:
                 return JsonResponse(payload, status=400)
             messages.error(request, payload['error'])
             return _back(request)
         old_name = section.name
         section.name = name
-        section.save(update_fields=['name'])
-        messages.success(request, f'نام بخش «{old_name}» به «{name}» تغییر کرد.')
+        update_fields = ['name']
+        if has_dept_key:
+            section.department = department
+            update_fields.append('department')
+        section.full_clean()
+        section.save(update_fields=update_fields)
+        if not wants_json:
+            if name != old_name:
+                messages.success(request, f'نام بخش «{old_name}» به «{name}» تغییر کرد.')
+            else:
+                messages.success(request, f'بخش «{name}» بروزرسانی شد.')
     else:
         order = (MenuSection.objects.filter(cafe=cafe, kind=kind)
                  .order_by('-display_order').values_list('display_order', flat=True).first() or 0)
-        section = MenuSection.objects.create(
-            cafe=cafe, name=name, kind=kind, display_order=order + 10, is_active=True)
-        messages.success(request, f'بخش «{name}» ساخته شد.')
+        section = MenuSection(
+            cafe=cafe,
+            name=name,
+            kind=kind,
+            display_order=order + 10,
+            is_active=True,
+            department=department if has_dept_key else None,
+        )
+        section.full_clean()
+        section.save()
+        if not wants_json:
+            messages.success(request, f'بخش «{name}» ساخته شد.')
 
-    if _wants_json(request):
+    if wants_json:
         return JsonResponse({'ok': True, 'section': {
-            'id': section.id, 'name': section.name, 'kind': section.kind,
-            'display_order': section.display_order}})
+            'id': section.id,
+            'name': section.name,
+            'kind': section.kind,
+            'display_order': section.display_order,
+            'department_id': section.department_id,
+            'department_name': section.department.name if section.department_id and section.department else '',
+        }})
     return _back(request)

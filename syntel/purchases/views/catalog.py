@@ -9,7 +9,10 @@ from ..models import KukerRecipeLine
 from ..models import Product
 from ..models import StockItem
 from ..models import Unit
+from ..models import Warehouse
 from ..services.menu_cogs import record_cost_snapshots_for_cafe
+from ..services.product_warehouse import find_cafe_warehouses_by_key
+from ..services.product_warehouse import resolve_default_destination_warehouse
 from ..services.recipe_gate import PRODUCT_MANAGER_ROLES
 from ..services.recipe_gate import assign_rd_category
 from ..services.recipe_gate import bypasses_recipe_gate
@@ -54,7 +57,7 @@ def product_list(request):
         products = products.filter(cafe=cafe)
 
     # قیمت واحد کوچک‌ترین واحد + اینکه کالا در رسپی منو مصرف می‌شود یا نه
-    products = products.select_related('category', 'unit', 'cogs_item').prefetch_related('departments')
+    products = products.select_related('category', 'unit', 'cogs_item', 'destination_warehouse').prefetch_related('departments')
 
     # جستجو بر اساس نام محصول
     search = request.GET.get('search', '')
@@ -368,8 +371,16 @@ def _selected_sections_for_form(product, departments_qs, form_data):
 def _render_product_form(request, product=None, mode='create', error='', form_data=None):
     """رندر مشترک فرم محصول"""
     cafe = get_cafe_from_request(request)
-    categories = filter_by_cafe(Category.objects.all(), request)
+    categories = list(filter_by_cafe(Category.objects.select_related('parent'), request))
     units = filter_by_cafe(Unit.objects.all(), request)
+    warehouses = list(Warehouse.objects.filter(cafe=cafe, is_active=True).order_by('name')) if cafe else []
+    wh_map = find_cafe_warehouses_by_key(cafe)
+    default_wh_by_category = {}
+    for cat in categories:
+        wh = resolve_default_destination_warehouse(None, cat, cafe, warehouse_map=wh_map)
+        if wh is not None:
+            default_wh_by_category[str(cat.id)] = wh.id
+    wh_key_ids = {k: wh.id for k, wh in wh_map.items()}
     departments_qs = list(Department.objects.filter(is_active=True, cafe=cafe).order_by('name')) if cafe else []
     selected_department_ids, selected_general_scope = _selected_sections_for_form(
         product, departments_qs, form_data
@@ -380,6 +391,9 @@ def _render_product_form(request, product=None, mode='create', error='', form_da
         "mode": mode,
         "categories": categories,
         "units": units,
+        "warehouses": warehouses,
+        "default_wh_by_category_json": json.dumps(default_wh_by_category),
+        "wh_key_ids_json": json.dumps(wh_key_ids),
         "departments_qs": departments_qs,
         "selected_department_ids": selected_department_ids,
         "selected_general_scope": selected_general_scope,
@@ -424,14 +438,23 @@ def product_create(request):
 
         cat_raw = (request.POST.get("category") or "").strip()
         unit_raw = (request.POST.get("unit") or "").strip()
-        category = Category.objects.filter(id=int(cat_raw), cafe=cafe).first() if cat_raw.isdigit() else None
+        wh_raw = (request.POST.get("destination_warehouse") or "").strip()
+        category = Category.objects.select_related('parent').filter(id=int(cat_raw), cafe=cafe).first() if cat_raw.isdigit() else None
         unit = Unit.objects.filter(id=int(unit_raw), cafe=cafe).first() if unit_raw.isdigit() else None
+        destination_warehouse = (
+            Warehouse.objects.filter(id=int(wh_raw), cafe=cafe, is_active=True).first()
+            if wh_raw.isdigit()
+            else None
+        )
+        if destination_warehouse is None:
+            destination_warehouse = resolve_default_destination_warehouse(name, category, cafe)
         selected_product = Product.objects.create(
             name=name,
             category=category,
             unit=unit,
             min_stock=min_stock_val,
             shelf_life_days=_parse_int_or_none(request.POST.get("shelf_life_days")),
+            destination_warehouse=destination_warehouse,
             usage_location=usage_loc,
             is_active=("is_active" in request.POST),
             cafe=cafe,
@@ -481,12 +504,21 @@ def product_update(request, product_id):
 
         cat_raw = (request.POST.get("category") or "").strip()
         unit_raw = (request.POST.get("unit") or "").strip()
+        wh_raw = (request.POST.get("destination_warehouse") or "").strip()
         old_unit = product.unit
         product.name = new_name
         if cat_raw.isdigit():
             product.category = Category.objects.filter(id=int(cat_raw), cafe=cafe).first() or product.category
         if unit_raw.isdigit():
             product.unit = Unit.objects.filter(id=int(unit_raw), cafe=cafe).first() or product.unit
+        if "destination_warehouse" in request.POST:
+            if wh_raw.isdigit():
+                product.destination_warehouse = (
+                    Warehouse.objects.filter(id=int(wh_raw), cafe=cafe, is_active=True).first()
+                    or product.destination_warehouse
+                )
+            elif wh_raw == "":
+                product.destination_warehouse = None
         product.min_stock = min_stock_val
         product.shelf_life_days = _parse_int_or_none(request.POST.get("shelf_life_days"))
         product.usage_location = usage_loc
@@ -907,6 +939,11 @@ def quick_add_product(request):
     # دستهٔ انتخابیِ کاربر عمداً نادیده گرفته می‌شود: هر کالایی که درخواست‌کننده
     # بیرون از فهرست تعریف می‌کند، تا بررسی مدیریت در «تحقیق و توسعه» می‌ماند.
     rd_category = assign_rd_category(product, cafe=cafe)
+    if product.destination_warehouse_id is None:
+        default_wh = resolve_default_destination_warehouse(product.name, rd_category, cafe)
+        if default_wh is not None:
+            product.destination_warehouse = default_wh
+            product.save(update_fields=['destination_warehouse'])
 
     return JsonResponse({'success': True, 'product': {
         'id': product.id,

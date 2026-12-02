@@ -155,7 +155,9 @@ def add_to_stock_on_store_invoice(sender, instance, created, **kwargs):
 
         store_items = [
             item
-            for item in locked.invoice_items.select_related('product', 'product__unit', 'requester')
+            for item in locked.invoice_items.select_related(
+                'product', 'product__unit', 'product__destination_warehouse', 'requester'
+            )
             if item.requester_id == store_requester.id
             and item.product_id
             and item.quantity
@@ -172,12 +174,12 @@ def add_to_stock_on_store_invoice(sender, instance, created, **kwargs):
         ).exclude(status__in=['cancelled', 'reversed']).exists():
             return
 
-        target_warehouse = (
+        default_warehouse = (
             Warehouse.objects.filter(cafe_id=locked.cafe_id, is_active=True)
             .order_by('id')
             .first()
         )
-        if not target_warehouse:
+        if not default_warehouse:
             logger.warning(
                 'فاکتور #%s (اقلام انبار) تایید شد ولی کافهٔ %s انبارِ فعال ندارد — ورود ثبت نشد.',
                 locked.id,
@@ -185,86 +187,101 @@ def add_to_stock_on_store_invoice(sender, instance, created, **kwargs):
             )
             return
 
-        prepared_items = []
+        items_by_warehouse = {}
         for item in store_items:
-            existing_stock = (
-                StockItem.objects.filter(product=item.product, warehouse=target_warehouse)
-                .select_related('unit')
-                .first()
-            )
-            target_unit = (
-                existing_stock.unit
-                if (existing_stock and existing_stock.unit_id)
-                else item.product.unit
-            )
-            if not target_unit:
-                logger.warning(
-                    'فاکتور #%s: محصول «%s» (#%s) فاقد واحد اندازه‌گیری است — از ورود به انبار عبور شد.',
-                    locked.id,
-                    item.product.name,
-                    item.product_id,
-                )
-                continue
-
-            qty, price = _convert_qty_and_price(
-                item.quantity,
-                item.unit_price or Decimal('0'),
-                item.product.unit,
-                target_unit,
-            )
-            prepared_items.append((item, existing_stock, target_unit, qty, price))
-
-        if not prepared_items:
-            return
+            prod_wh = item.product.destination_warehouse
+            if (
+                prod_wh is not None
+                and prod_wh.is_active
+                and prod_wh.cafe_id == locked.cafe_id
+            ):
+                wh = prod_wh
+            else:
+                wh = default_warehouse
+            items_by_warehouse.setdefault(wh.id, (wh, []))[1].append(item)
 
         actor = locked.approved_by or locked.created_by
         supplier_name = locked.supplier.name if locked.supplier else ''
-        voucher = WarehouseVoucher(
-            cafe=locked.cafe,
-            voucher_type='receipt',
-            status='submitted',
-            voucher_number=next_voucher_number(locked.cafe_id, 'receipt'),
-            destination_warehouse=target_warehouse,
-            description=(
-                f'ورود کالا از فاکتور #{locked.id}'
-                f' - {supplier_name} - انبار {target_warehouse.name}'
-            ),
-            created_by=actor,
-            source_content_type=invoice_ct,
-            source_object_id=locked.id,
-        )
-        voucher.save()
 
-        for item, existing_stock, target_unit, qty, price in prepared_items:
-            if existing_stock is not None:
-                stock_item = existing_stock
-            else:
-                stock_item, _created = StockItem.objects.get_or_create(
-                    product=item.product,
-                    warehouse=target_warehouse,
-                    defaults={
-                        'quantity': Decimal('0'),
-                        'unit': target_unit,
-                        'min_quantity': Decimal('0'),
-                    },
+        for target_warehouse, wh_items in items_by_warehouse.values():
+            prepared_items = []
+            for item in wh_items:
+                existing_stock = (
+                    StockItem.objects.filter(product=item.product, warehouse=target_warehouse)
+                    .select_related('unit')
+                    .first()
                 )
-            WarehouseVoucherItem.objects.create(
-                voucher=voucher,
-                product=item.product,
-                stock_item=stock_item,
-                unit=target_unit,
-                base_quantity=qty,
-                unit_price=price,
-                description=f'فاکتور #{locked.id}',
-            )
+                target_unit = (
+                    existing_stock.unit
+                    if (existing_stock and existing_stock.unit_id)
+                    else item.product.unit
+                )
+                if not target_unit:
+                    logger.warning(
+                        'فاکتور #%s: محصول «%s» (#%s) فاقد واحد اندازه‌گیری است — از ورود به انبار عبور شد.',
+                        locked.id,
+                        item.product.name,
+                        item.product_id,
+                    )
+                    continue
 
-        finalize_voucher(voucher, finalized_by=actor)
-        logger.info(
-            'فاکتور #%s → حوالهٔ ورود %s نهایی شد (%d قلم انبار)',
-            locked.id,
-            voucher.voucher_number,
-            len(prepared_items),
-        )
+                qty, price = _convert_qty_and_price(
+                    item.quantity,
+                    item.unit_price or Decimal('0'),
+                    item.product.unit,
+                    target_unit,
+                )
+                prepared_items.append((item, existing_stock, target_unit, qty, price))
+
+            if not prepared_items:
+                continue
+
+            voucher = WarehouseVoucher(
+                cafe=locked.cafe,
+                voucher_type='receipt',
+                status='submitted',
+                voucher_number=next_voucher_number(locked.cafe_id, 'receipt'),
+                destination_warehouse=target_warehouse,
+                description=(
+                    f'ورود کالا از فاکتور #{locked.id}'
+                    f' - {supplier_name} - انبار {target_warehouse.name}'
+                ),
+                created_by=actor,
+                source_content_type=invoice_ct,
+                source_object_id=locked.id,
+            )
+            voucher.save()
+
+            for item, existing_stock, target_unit, qty, price in prepared_items:
+                if existing_stock is not None:
+                    stock_item = existing_stock
+                else:
+                    stock_item, _created = StockItem.objects.get_or_create(
+                        product=item.product,
+                        warehouse=target_warehouse,
+                        defaults={
+                            'quantity': Decimal('0'),
+                            'unit': target_unit,
+                            'min_quantity': Decimal('0'),
+                        },
+                    )
+                WarehouseVoucherItem.objects.create(
+                    voucher=voucher,
+                    product=item.product,
+                    stock_item=stock_item,
+                    unit=target_unit,
+                    base_quantity=qty,
+                    unit_price=price,
+                    description=f'فاکتور #{locked.id}',
+                )
+
+            finalize_voucher(voucher, finalized_by=actor)
+            logger.info(
+                'فاکتور #%s → حوالهٔ ورود %s نهایی شد (%d قلم انبار)',
+                locked.id,
+                voucher.voucher_number,
+                len(prepared_items),
+            )
 
 
 def _reverse_invoice_receipt_vouchers(invoice, actor=None, reason=''):

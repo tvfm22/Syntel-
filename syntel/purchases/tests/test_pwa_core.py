@@ -178,6 +178,7 @@ class TestPWAIconsAndClientScript:
         js = pwa_js.read_text(encoding="utf-8")
         assert "serviceWorker.register('/sw.js'" in js
         assert "beforeinstallprompt" in js
+        assert "isMobilePhone" in js
         assert "data-pwa-install-btn" in js
         assert "data-pwa-clear-cache" in js
         assert "CLEAR_DYNAMIC_CACHE" in js

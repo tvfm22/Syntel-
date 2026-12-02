@@ -1,0 +1,1015 @@
+{% extends "base.html" %}
+{% load static custom_filters %}
+
+{% block title %}کنترل مصرف و هدررفت — بهای تمام شده{% endblock %}
+{% block mobile_title %}کنترل مصرف و هدررفت{% endblock %}
+{% block mobile_back_url %}{% url 'cogs_menu_list' cafe_code=cafe_code %}{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/cogs_modern.css' %}?v=20261202a">
+<link rel="stylesheet" href="{% static 'css/jalali_date_group.css' %}?v=20261202a">
+<link rel="stylesheet" href="{% static 'css/reconciliation.css' %}?v=20261202a">
+{% endblock %}
+
+{% block content %}
+<div class="cogs-page rc-page"
+     id="reconciliationRoot"
+     data-active-tab="{{ active_tab|default:'report' }}"
+     data-is-finalized="{% if active_period and active_period.status == 'finalized' %}1{% else %}0{% endif %}">
+
+    <input type="hidden" id="rcCsrfToken" value="{{ csrf_token }}">
+
+    <!-- 1. هدر صفحه -->
+    <header class="cg-topbar">
+        <div class="cg-heading">
+            <h1 class="cg-title">کنترل مصرف و هدررفت</h1>
+            <div class="cg-subtitle">
+                <span>مقایسه مصرف واقعی انبار و سکشن‌ها با فروش منو، ضایعات ثبت‌شده و مصارف پرسنلی</span>
+                {% if active_period %}
+                <span class="cg-subtitle-dot"></span>
+                <span class="rc-subtitle-date">
+                    {{ active_period_start_jalali }} تا {{ active_period_end_jalali }}
+                </span>
+                {% endif %}
+            </div>
+        </div>
+        <div class="cg-topbar-actions">
+            <button type="button" class="cg-btn cg-btn-ghost" id="btnOpenSectionMapping">
+                <i class="fas fa-diagram-project"></i>
+                <span>نگاشت سکشن‌های منو</span>
+            </button>
+            <button type="button" class="cg-btn cg-btn-primary" id="btnOpenCreatePeriod">
+                <i class="fas fa-plus"></i>
+                <span>دوره جدید</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 2. ناوبری یکپارچه ماژول COGS -->
+    {% include "cogs_nav.html" %}
+
+    <!-- 3. نوار انتخاب و مدیریت دوره -->
+    <section class="cg-card rc-period-card" aria-label="مدیریت دوره کنترل مصرف">
+        <div class="rc-period-row">
+            <div class="rc-period-select-wrap">
+                <label class="rc-field-label" for="periodSelector">دوره فعال</label>
+                <select id="periodSelector" class="cg-select rc-period-select" {% if not periods %}disabled{% endif %}>
+                    {% if periods %}
+                        {% for p in periods %}
+                        <option value="{{ p.id }}"{% if active_period and p.id == active_period.id %} selected{% endif %}>
+                            {{ p.title }} ({{ p.period_start|jalali_date }} تا {{ p.period_end|jalali_date }})
+                        </option>
+                        {% endfor %}
+                    {% else %}
+                        <option value="">هنوز دوره‌ای تعریف نشده است</option>
+                    {% endif %}
+                </select>
+            </div>
+
+            {% if active_period %}
+            <div class="rc-period-badges">
+                {% if active_period.status == 'finalized' %}
+                <span class="rc-badge is-finalized" id="periodStatusBadge">
+                    <i class="fas fa-lock"></i> نهایی‌شده
+                </span>
+                {% else %}
+                <span class="rc-badge is-draft" id="periodStatusBadge">
+                    <i class="fas fa-pen-to-square"></i> پیش‌نویس
+                </span>
+                {% endif %}
+
+                <span class="rc-badge is-neutral">
+                    <i class="far fa-calendar"></i>
+                    <span>{{ active_period_start_jalali }} تا {{ active_period_end_jalali }}</span>
+                </span>
+
+                {% if active_period.cogs_report %}
+                <span class="rc-badge is-info" id="periodCogsBadge">
+                    <i class="fas fa-utensils"></i>
+                    <span>گزارش فروش منو #{{ active_period.cogs_report.id }}</span>
+                </span>
+                {% else %}
+                <span class="rc-badge is-warn" id="periodCogsBadge">
+                    <i class="fas fa-triangle-exclamation"></i>
+                    <span>بدون گزارش فروش منو</span>
+                </span>
+                {% endif %}
+
+                {% if active_period.previous_period %}
+                <span class="rc-badge is-neutral">
+                    <i class="fas fa-clock-rotate-left"></i>
+                    <span>دوره قبل: {{ active_period.previous_period.title }}</span>
+                </span>
+                {% endif %}
+            </div>
+
+            <div class="rc-period-actions">
+                <button type="button" class="cg-btn is-sm cg-btn-ghost" id="btnOpenEditPeriod"
+                        {% if active_period.status == 'finalized' %}disabled{% endif %}>
+                    <i class="fas fa-sliders"></i>
+                    <span>ویرایش / اتصال فروش منو</span>
+                </button>
+                <button type="button" class="cg-btn is-sm cg-btn-soft" id="btnCarryOver"
+                        {% if active_period.status == 'finalized' %}disabled{% endif %}>
+                    <i class="fas fa-arrow-right-arrow-left"></i>
+                    <span>انتقال موجودی دوره قبل</span>
+                </button>
+                <a href="{% url 'reconciliation_export_csv' cafe_code=cafe_code period_id=active_period.id %}"
+                   class="cg-btn is-sm cg-btn-ghost" id="btnExportCsv">
+                    <i class="fas fa-file-csv"></i>
+                    <span>خروجی CSV</span>
+                </a>
+                {% if active_period.status != 'finalized' %}
+                <button type="button" class="cg-btn is-sm rc-btn-finalize" id="btnFinalizePeriod">
+                    <i class="fas fa-check-double"></i>
+                    <span>نهایی‌سازی</span>
+                </button>
+                <button type="button" class="cg-btn is-sm cg-btn-danger-soft" id="btnDeletePeriod">
+                    <i class="fas fa-trash-can"></i>
+                    <span>حذف پیش‌نویس</span>
+                </button>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </section>
+
+    {% if not active_period %}
+    <!-- حالت خالی: هنوز دوره‌ای ساخته نشده -->
+    <section class="cg-card rc-empty-hero">
+        <div class="rc-empty-icon"><i class="fas fa-scale-balanced"></i></div>
+        <h2>هنوز دوره کنترل مصرف و هدررفتی تعریف نشده است</h2>
+        <p>
+            برای مقایسه مصرف واقعی انبار و سکشن‌ها با فروش منو، ضایعات ثبت‌شده و مصارف پرسنلی، اولین دوره را بسازید.
+        </p>
+        <button type="button" class="cg-btn cg-btn-primary" id="btnEmptyCreatePeriod">
+            <i class="fas fa-plus"></i> ساخت اولین دوره
+        </button>
+    </section>
+    {% else %}
+
+    <!-- 4. هشدارهای سیستم -->
+    <section class="rc-warnings-wrap" id="rcWarningsContainer" aria-live="polite">
+        {% if report.unassigned_menu_sales %}
+        <div class="rc-banner is-warn">
+            <i class="fas fa-diagram-project"></i>
+            <div class="rc-banner-body">
+                <strong>بخش‌های منوی بدون سکشن مرتبط:</strong>
+                <span>{{ report.unassigned_menu_sales|length }} ردیف فروش منو به هیچ سکشنی نگاشت نشده‌اند و در سطح کل کافه با برچسب «بدون سکشن» محاسبه شده‌اند.</span>
+            </div>
+            <button type="button" class="cg-btn is-sm cg-btn-soft" data-open-mapping>
+                <i class="fas fa-link"></i> نگاشت سکشن‌ها
+            </button>
+        </div>
+        {% endif %}
+
+        {% if report.kpis.mismatch_count %}
+        <div class="rc-banner is-danger">
+            <i class="fas fa-triangle-exclamation"></i>
+            <div class="rc-banner-body">
+                <strong>ناسازگاری واحد در {{ report.kpis.mismatch_count }} کالا:</strong>
+                <span>واحد شمارش یا رسپی با واحد پایه کالا هم‌خوانی ندارد؛ ردیف‌های علامت‌گذاری‌شده را بررسی کنید.</span>
+            </div>
+        </div>
+        {% endif %}
+
+        {% for w in report.warnings %}
+        <div class="rc-banner is-info">
+            <i class="fas fa-circle-info"></i>
+            <div class="rc-banner-body"><span>{{ w }}</span></div>
+        </div>
+        {% endfor %}
+    </section>
+
+    <!-- 5. شش کارت KPI -->
+    <section class="rc-kpi-grid" aria-label="شاخص‌های کلیدی کنترل مصرف و هدررفت">
+        <!-- KPI 1: مصرف واقعی -->
+        <article class="rc-kpi-card is-primary">
+            <div class="rc-kpi-head">
+                <span class="rc-kpi-label">مصرف واقعی</span>
+                <span class="rc-kpi-icon"><i class="fas fa-boxes-stacked"></i></span>
+            </div>
+            <div class="rc-kpi-val" id="kpiActualUsageCost">
+                {{ report.kpis.actual_usage_cost|default:0|number_format }}
+                <span class="rc-kpi-unit">ریال</span>
+            </div>
+            <div class="rc-kpi-hint" id="kpiTotalActualUsageHint">
+                مجموع کل (شامل غیررسپی): {{ report.kpis.total_actual_usage_cost|default:0|number_format }} ریال
+            </div>
+        </article>
+
+        <!-- KPI 2: فروش منو -->
+        <article class="rc-kpi-card is-sales">
+            <div class="rc-kpi-head">
+                <span class="rc-kpi-label">فروش منو (رسپی)</span>
+                <span class="rc-kpi-icon"><i class="fas fa-utensils"></i></span>
+            </div>
+            <div class="rc-kpi-val" id="kpiMenuSalesCost">
+                {{ report.kpis.menu_sales_cost|default:0|number_format }}
+                <span class="rc-kpi-unit">ریال</span>
+            </div>
+            <div class="rc-kpi-hint" id="kpiUnassignedHint">
+                {% if report.kpis.unassigned_menu_sales_cost %}
+                    بدون سکشن: {{ report.kpis.unassigned_menu_sales_cost|number_format }} ریال
+                {% else %}
+                    بر اساس فروش ثبت‌شده در گزارش COGS
+                {% endif %}
+            </div>
+        </article>
+
+        <!-- KPI 3: ضایعات ثبت‌شده (متمایز - کهربایی/نارنجی) -->
+        <article class="rc-kpi-card is-waste">
+            <div class="rc-kpi-head">
+                <span class="rc-kpi-label">ضایعات ثبت‌شده</span>
+                <span class="rc-kpi-icon"><i class="fas fa-trash-arrow-up"></i></span>
+            </div>
+            <div class="rc-kpi-val" id="kpiRecordedWasteCost">
+                {{ report.kpis.recorded_waste_cost|default:0|number_format }}
+                <span class="rc-kpi-unit">ریال</span>
+            </div>
+            <div class="rc-kpi-hint">
+                <span class="rc-kpi-tag is-waste">مجزا از هدررفت نامشخص</span>
+            </div>
+        </article>
+
+        <!-- KPI 4: سایر مصارف (پرسنلی / غیرمنویی / غیررسپی) -->
+        <article class="rc-kpi-card is-other">
+            <div class="rc-kpi-head">
+                <span class="rc-kpi-label">سایر مصارف (پرسنلی/غیررسپی)</span>
+                <span class="rc-kpi-icon"><i class="fas fa-users"></i></span>
+            </div>
+            <div class="rc-kpi-val" id="kpiOtherUsageCost">
+                {{ report.kpis.other_usage_cost|default:0|number_format }}
+                <span class="rc-kpi-unit">ریال</span>
+            </div>
+            <div class="rc-kpi-hint" id="kpiOtherUsageHint">
+                پرسنلی: {{ report.kpis.staff_usage_cost|default:0|number_format }} · غیررسپی: {{ report.kpis.non_recipe_usage_cost|default:0|number_format }} · فروش مستقیم: {{ report.kpis.direct_sales_cost|default:0|number_format }}
+            </div>
+        </article>
+
+        <!-- KPI 5: هدررفت نامشخص (متمایز - قرمز) -->
+        <article class="rc-kpi-card is-unexplained">
+            <div class="rc-kpi-head">
+                <span class="rc-kpi-label">هدررفت نامشخص</span>
+                <span class="rc-kpi-icon"><i class="fas fa-circle-exclamation"></i></span>
+            </div>
+            <div class="rc-kpi-val" id="kpiUnexplainedCost">
+                {{ report.kpis.unexplained_variance_cost|default:0|number_format }}
+                <span class="rc-kpi-unit">ریال</span>
+            </div>
+            <div class="rc-kpi-hint">
+                <span class="rc-kpi-tag is-unexplained" id="kpiUnexplainedPct">
+                    {{ report.kpis.unexplained_variance_pct|default:0|trim_decimal:1 }}٪ از مصرف واقعی
+                </span>
+            </div>
+        </article>
+
+        <!-- KPI 6: مغایرت انبار / مبنای سیستمی -->
+        <article class="rc-kpi-card is-warehouse" title="اختلاف شمارش فیزیکی انبار نسبت به موجودی سیستمی (فیزیکی منهای سیستمی: منفی = کسری انبار، مثبت = مازاد انبار)">
+            <div class="rc-kpi-head">
+                <span class="rc-kpi-label">مغایرت انبار (فیزیکی − سیستمی)</span>
+                <span class="rc-kpi-icon"><i class="fas fa-warehouse"></i></span>
+            </div>
+            <div class="rc-kpi-val" id="kpiWarehouseVarianceCost">
+                {{ report.kpis.warehouse_variance_cost|default:0|number_format }}
+                <span class="rc-kpi-unit">ریال</span>
+            </div>
+            <div class="rc-kpi-hint">
+                <span class="rc-kpi-tag is-warehouse" id="kpiWarehouseAuditMode">
+                    {% if report.kpis.warehouse_audit_mode == 'physical' %}شمارش فیزیکی (منفی=کسری، مثبت=مازاد)
+                    {% elif report.kpis.warehouse_audit_mode == 'mixed' %}ترکیبی (سیستمی + فیزیکی)
+                    {% else %}مبنای سیستمی (پیش‌فرض){% endif %}
+                </span>
+            </div>
+        </article>
+    </section>
+
+    <!-- 6. نوار سه تب اصلی -->
+    <div class="rc-tabs-bar" role="tablist" aria-label="بخش‌های کنترل مصرف و هدررفت">
+        <button type="button"
+                class="rc-tab-btn{% if active_tab == 'report' or not active_tab %} is-active{% endif %}"
+                role="tab"
+                data-tab-target="report"
+                aria-selected="{% if active_tab == 'report' or not active_tab %}true{% else %}false{% endif %}">
+            <i class="fas fa-chart-column"></i>
+            <span>گزارش جامع و تفکیک هدررفت</span>
+        </button>
+        <button type="button"
+                class="rc-tab-btn{% if active_tab == 'sections' %} is-active{% endif %}"
+                role="tab"
+                data-tab-target="sections"
+                aria-selected="{% if active_tab == 'sections' %}true{% else %}false{% endif %}">
+            <i class="fas fa-clipboard-list"></i>
+            <span>شمارش اول/آخر دوره سکشن‌ها</span>
+        </button>
+        <button type="button"
+                class="rc-tab-btn{% if active_tab == 'warehouses' %} is-active{% endif %}"
+                role="tab"
+                data-tab-target="warehouses"
+                aria-selected="{% if active_tab == 'warehouses' %}true{% else %}false{% endif %}">
+            <i class="fas fa-warehouse"></i>
+            <span>انبارگردانی انبارها (آپشنال)</span>
+        </button>
+    </div>
+
+    <!-- ═══════════════ تب ۱: گزارش جامع و تفکیک هدررفت ═══════════════ -->
+    <section class="rc-tab-panel{% if active_tab == 'report' or not active_tab %} is-active{% endif %}"
+             id="tab-report"
+             role="tabpanel">
+
+        <!-- فیلترها و سوییچ کل کافه / تفکیک سکشن -->
+        <div class="cg-controls-bar rc-report-controls">
+            <div class="cg-segmented" id="viewModeSwitch" role="group" aria-label="حالت نمایش گزارش">
+                <button type="button" class="seg-tab is-active" data-view-mode="cafe">
+                    <i class="fas fa-store"></i> کل کافه
+                </button>
+                <button type="button" class="seg-tab" data-view-mode="sections">
+                    <i class="fas fa-layer-group"></i> تفکیک سکشن
+                </button>
+            </div>
+
+            <form method="get" id="reportFilterForm" class="rc-filter-form">
+                <input type="hidden" name="period_id" value="{{ active_period.id }}">
+                <input type="hidden" name="tab" value="report">
+
+                <select name="section_id" id="filterSection" class="cg-select" aria-label="فیلتر سکشن">
+                    <option value="">همه سکشن‌ها</option>
+                    {% for dept in departments %}
+                    <option value="{{ dept.id }}"{% if filters.section_id|stringformat:"s" == dept.id|stringformat:"s" %} selected{% endif %}>
+                        {{ dept.name }}{% if not dept.is_recipe_department %} (غیرمنویی){% endif %}
+                    </option>
+                    {% endfor %}
+                </select>
+
+                <select name="category_id" id="filterCategory" class="cg-select" aria-label="فیلتر دسته‌بندی">
+                    <option value="">همه دسته‌بندی‌ها</option>
+                    {% for cat in categories %}
+                    <option value="{{ cat.id }}"{% if filters.category_id|stringformat:"s" == cat.id|stringformat:"s" %} selected{% endif %}>
+                        {{ cat.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+
+                <div class="cg-search rc-inline-search">
+                    <i class="fas fa-search"></i>
+                    <input type="text" name="search" id="filterSearch"
+                           value="{{ filters.search|default:'' }}"
+                           placeholder="جستجوی نام کالا...">
+                </div>
+
+                <label class="rc-toggle-pill">
+                    <input type="checkbox" name="only_recipe_items" id="filterOnlyRecipe" value="1"
+                           {% if filters.only_recipe_items %}checked{% endif %}>
+                    <span>فقط کالاهای رسپی‌دار</span>
+                </label>
+
+                <button type="submit" class="cg-btn is-sm cg-btn-soft" id="btnApplyFilters">
+                    <i class="fas fa-filter"></i> اعمال
+                </button>
+                <a href="?period_id={{ active_period.id }}&tab=report" class="cg-btn is-sm cg-btn-ghost" id="btnResetFilters">
+                    <i class="fas fa-rotate-left"></i> بازنشانی
+                </a>
+            </form>
+        </div>
+
+        <!-- دو نمودار Chart.js -->
+        <div class="rc-charts-grid">
+            <div class="cg-card">
+                <div class="cg-card-head">
+                    <h3><i class="fas fa-chart-pie"></i> تفکیک مصرف واقعی کافه</h3>
+                    <span class="cogs-count-badge">مقایسه فروش، ضایعات و هدررفت</span>
+                </div>
+                <div class="rc-chart-body">
+                    <div class="rc-chart-wrap">
+                        <canvas id="consumptionBreakdownChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="cg-card">
+                <div class="cg-card-head">
+                    <h3><i class="fas fa-chart-bar"></i> مقایسه عملکرد سکشن‌ها</h3>
+                    <span class="cogs-count-badge">مصرف واقعی در برابر فروش و ضایعات</span>
+                </div>
+                <div class="rc-chart-body">
+                    <div class="rc-chart-wrap">
+                        <canvas id="sectionComparisonChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- نمای ۱: کل کافه -->
+        <div id="viewCafeAll" class="cg-card">
+            <div class="cg-card-head">
+                <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+                    <h3><i class="fas fa-table-list"></i> گزارش کالاها در سطح کل کافه</h3>
+                    <span class="cogs-count-badge" id="cafeItemsCountBadge">{{ report.cafe_items|length }} کالا</span>
+                </div>
+                <span class="rc-head-note">برای مشاهده ریز اول/آخر دوره، نیمه‌آماده‌ها و تفکیک سکشن، روی هر ردیف کلیک کنید.</span>
+            </div>
+            <div class="rc-table-scroll">
+                <table class="cogs-table rc-report-table" id="cafeItemsTable">
+                    <thead>
+                        <tr>
+                            <th>کالا / دسته‌بندی</th>
+                            <th>واحد</th>
+                            <th>اول دوره</th>
+                            <th>ورود خالص کافه</th>
+                            <th>آخر دوره</th>
+                            <th>مصرف واقعی</th>
+                            <th>فروش منو</th>
+                            <th>ضایعات ثبت‌شده</th>
+                            <th>سایر مصارف</th>
+                            <th>هدررفت نامشخص</th>
+                            <th>جزئیات</th>
+                        </tr>
+                    </thead>
+                    <tbody id="cafeItemsTbody">
+                        {% for item in report.cafe_items %}
+                        <tr class="rc-item-row"
+                            data-product-id="{{ item.product_id }}"
+                            data-search="{{ item.product_name }} {{ item.category_name }}"
+                            data-non-recipe="{% if item.is_non_recipe %}1{% else %}0{% endif %}">
+                            <td>
+                                <div class="rc-item-name">{{ item.product_name }}</div>
+                                <div class="rc-item-meta">
+                                    <span>{{ item.category_name|default:"بدون دسته‌بندی" }}</span>
+                                    {% if item.is_non_recipe %}
+                                    <span class="rc-mini-badge is-non-recipe">غیررسپی</span>
+                                    {% endif %}
+                                    {% if item.unit_mismatch %}
+                                    <span class="rc-mini-badge is-mismatch" title="ناسازگاری واحد">ناسازگاری واحد</span>
+                                    {% endif %}
+                                    {% if not item.has_price %}
+                                    <span class="rc-mini-badge is-muted">بدون قیمت</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td class="rc-unit-cell">{{ item.unit }}</td>
+                            <td class="rc-num-cell">
+                                <div class="rc-qty">{{ item.opening_qty|qty_comma }}</div>
+                                <div class="rc-cost">{{ item.opening_cost|number_format }} ریال</div>
+                            </td>
+                            <td class="rc-num-cell">
+                                <div class="rc-qty">{{ item.cafe_inflows_qty|qty_comma }}</div>
+                                <div class="rc-cost">برگشت: {{ item.supplier_returns_qty|qty_comma }}</div>
+                            </td>
+                            <td class="rc-num-cell">
+                                <div class="rc-qty">{{ item.closing_qty|qty_comma }}</div>
+                                <div class="rc-cost">{{ item.closing_cost|number_format }} ریال</div>
+                            </td>
+                            <td class="rc-num-cell">
+                                <div class="rc-qty">{{ item.actual_usage_qty|qty_comma }}</div>
+                                <div class="rc-cost">{{ item.actual_usage_cost|number_format }} ریال</div>
+                            </td>
+                            <td class="rc-num-cell is-sales">
+                                <div class="rc-qty">{{ item.menu_sales_qty|qty_comma }}</div>
+                                <div class="rc-cost">{{ item.menu_sales_cost|number_format }} ریال</div>
+                            </td>
+                            <td class="rc-num-cell is-waste">
+                                <div class="rc-qty">{{ item.recorded_waste_qty|qty_comma }}</div>
+                                <div class="rc-cost">{{ item.recorded_waste_cost|number_format }} ریال</div>
+                            </td>
+                            <td class="rc-num-cell is-other">
+                                <div class="rc-qty">{{ item.other_usage_qty|qty_comma }}</div>
+                                <div class="rc-cost">{{ item.other_usage_cost|number_format }} ریال</div>
+                            </td>
+                            <td class="rc-num-cell is-unexplained">
+                                <div class="rc-qty">{{ item.unexplained_variance_qty|qty_comma }}</div>
+                                <div class="rc-cost">{{ item.unexplained_variance_cost|number_format }} ریال</div>
+                            </td>
+                            <td>
+                                <button type="button" class="btn-edit rc-detail-btn" data-detail-product="{{ item.product_id }}">
+                                    <i class="fas fa-magnifying-glass-chart"></i>
+                                    <span>جزئیات</span>
+                                </button>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="11" class="cogs-empty">
+                                <i class="fas fa-inbox"></i>
+                                در این دوره هنوز داده‌ای برای نمایش یافت نشد.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- نمای ۲: تفکیک سکشن -->
+        <div id="viewBySection" class="rc-sections-view" style="display:none;">
+            {% for sec in report.sections %}
+            <article class="cg-card rc-section-card" data-section-id="{{ sec.department_id }}">
+                <div class="cg-card-head">
+                    <div style="display:flex; align-items:center; gap:0.55rem; flex-wrap:wrap;">
+                        <h3><i class="fas fa-store-alt"></i> {{ sec.department_name }}</h3>
+                        {% if sec.is_recipe_department %}
+                        <span class="rc-badge is-info">سکشن منویی</span>
+                        {% else %}
+                        <span class="rc-badge is-other">غیرمنویی / پرسنلی</span>
+                        {% endif %}
+                    </div>
+                    <div class="rc-sec-summary-pills">
+                        <span class="rc-sec-pill">مصرف واقعی: <b>{{ sec.summary.actual_usage_cost|default:0|number_format }}</b> ریال</span>
+                        <span class="rc-sec-pill is-sales">فروش منو: <b>{{ sec.summary.menu_sales_cost|default:0|number_format }}</b> ریال</span>
+                        <span class="rc-sec-pill is-waste">ضایعات: <b>{{ sec.summary.recorded_waste_cost|default:0|number_format }}</b> ریال</span>
+                        <span class="rc-sec-pill is-other">سایر مصارف: <b>{{ sec.summary.other_usage_cost|default:0|number_format }}</b> ریال</span>
+                        <span class="rc-sec-pill is-unexplained">مغایرت سکشن: <b>{{ sec.summary.variance_cost|default:0|number_format }}</b> ریال</span>
+                    </div>
+                </div>
+                <div class="rc-table-scroll">
+                    <table class="cogs-table rc-report-table">
+                        <thead>
+                            <tr>
+                                <th>کالا</th>
+                                <th>واحد</th>
+                                <th>اول دوره (خام / نیمه‌آماده)</th>
+                                <th>تحویل به سکشن</th>
+                                <th>آخر دوره (خام / نیمه‌آماده)</th>
+                                <th>مصرف واقعی سکشن</th>
+                                <th>فروش منو</th>
+                                <th>ضایعات</th>
+                                <th>سایر مصارف</th>
+                                <th>مغایرت سکشن</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for it in sec.items %}
+                            <tr class="rc-item-row" data-product-id="{{ it.product_id }}" data-search="{{ it.product_name }} {{ it.category_name }}">
+                                <td>
+                                    <div class="rc-item-name">{{ it.product_name }}</div>
+                                    <div class="rc-item-meta">
+                                        <span>{{ it.category_name|default:"بدون دسته‌بندی" }}</span>
+                                        {% if it.is_non_recipe %}<span class="rc-mini-badge is-non-recipe">غیررسپی</span>{% endif %}
+                                        {% if it.unit_mismatch %}<span class="rc-mini-badge is-mismatch">ناسازگاری واحد</span>{% endif %}
+                                    </div>
+                                </td>
+                                <td>{{ it.unit }}</td>
+                                <td class="rc-num-cell">
+                                    <div class="rc-qty">{{ it.opening_qty|qty_comma }}</div>
+                                    <div class="rc-cost">خام: {{ it.raw_opening_qty|qty_comma }} · نیمه: {{ it.prep_opening_qty|qty_comma }}</div>
+                                </td>
+                                <td class="rc-num-cell">
+                                    <div class="rc-qty">{{ it.inflows_qty|qty_comma }}</div>
+                                    <div class="rc-cost">{{ it.inflows_cost|number_format }} ریال</div>
+                                </td>
+                                <td class="rc-num-cell">
+                                    <div class="rc-qty">{{ it.closing_qty|qty_comma }}</div>
+                                    <div class="rc-cost">خام: {{ it.raw_closing_qty|qty_comma }} · نیمه: {{ it.prep_closing_qty|qty_comma }}</div>
+                                </td>
+                                <td class="rc-num-cell">
+                                    <div class="rc-qty">{{ it.actual_section_usage_qty|qty_comma }}</div>
+                                    <div class="rc-cost">{{ it.actual_section_usage_cost|number_format }} ریال</div>
+                                </td>
+                                <td class="rc-num-cell is-sales">
+                                    <div class="rc-qty">{{ it.menu_sales_qty|qty_comma }}</div>
+                                    <div class="rc-cost">{{ it.menu_sales_cost|number_format }} ریال</div>
+                                </td>
+                                <td class="rc-num-cell is-waste">
+                                    <div class="rc-qty">{{ it.recorded_waste_qty|qty_comma }}</div>
+                                    <div class="rc-cost">{{ it.recorded_waste_cost|number_format }} ریال</div>
+                                </td>
+                                <td class="rc-num-cell is-other">
+                                    <div class="rc-qty">{{ it.other_usage_qty|qty_comma }}</div>
+                                    <div class="rc-cost">{{ it.other_usage_cost|number_format }} ریال</div>
+                                </td>
+                                <td class="rc-num-cell is-unexplained">
+                                    <div class="rc-qty">{{ it.section_variance_qty|qty_comma }}</div>
+                                    <div class="rc-cost">{{ it.section_variance_cost|number_format }} ریال</div>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="10" class="cogs-empty">برای این سکشن حرکتی ثبت نشده است.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </article>
+            {% empty %}
+            <div class="cg-card"><div class="cogs-empty"><i class="fas fa-layer-group"></i>سکشنی برای نمایش وجود ندارد.</div></div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <!-- ═══════════════ تب ۲: شمارش اول/آخر دوره سکشن‌ها ═══════════════ -->
+    <section class="rc-tab-panel{% if active_tab == 'sections' %} is-active{% endif %}"
+             id="tab-sections"
+             role="tabpanel">
+
+        <div class="cg-controls-bar rc-count-controls">
+            <div class="cg-segmented" id="sectionPhaseSwitch" role="group" aria-label="مرحله شمارش سکشن">
+                <button type="button" class="seg-tab is-active" data-phase="opening">
+                    <i class="fas fa-sunrise"></i> موجودی اول دوره
+                </button>
+                <button type="button" class="seg-tab" data-phase="closing">
+                    <i class="fas fa-moon"></i> موجودی آخر دوره
+                </button>
+            </div>
+
+            <div class="rc-count-filters">
+                <select id="sectionCountDept" class="cg-select" aria-label="انتخاب سکشن برای شمارش">
+                    {% for dept in departments %}
+                    <option value="{{ dept.id }}">
+                        {{ dept.name }}{% if not dept.is_recipe_department %} (غیرمنویی / پرسنلی){% endif %}
+                    </option>
+                    {% empty %}
+                    <option value="">سکشنی تعریف نشده است</option>
+                    {% endfor %}
+                </select>
+
+                <div class="cg-segmented" id="sectionKindFilter" role="group" aria-label="فیلتر نوع آیتم">
+                    <button type="button" class="seg-tab is-active" data-kind="all">همه</button>
+                    <button type="button" class="seg-tab" data-kind="product">مواد اولیه</button>
+                    <button type="button" class="seg-tab" data-kind="prep">نیمه‌آماده‌ها</button>
+                </div>
+
+                <div class="cg-search rc-inline-search">
+                    <i class="fas fa-search"></i>
+                    <input type="text" id="sectionCountSearch" placeholder="جستجوی ماده اولیه یا نیمه‌آماده...">
+                </div>
+            </div>
+
+            <button type="button" class="cg-btn cg-btn-primary rc-save-btn" id="btnSaveSectionCounts"
+                    {% if active_period.status == 'finalized' %}disabled{% endif %}>
+                <i class="fas fa-floppy-disk"></i>
+                <span>ذخیره شمارش سکشن</span>
+            </button>
+        </div>
+
+        {% if active_period.status == 'finalized' %}
+        <div class="rc-banner is-info">
+            <i class="fas fa-lock"></i>
+            <div class="rc-banner-body">این دوره نهایی‌شده است؛ شمارش‌های سکشن فقط قابل مشاهده هستند و امکان تغییر وجود ندارد.</div>
+        </div>
+        {% endif %}
+
+        <!-- گروه ۱: مواد اولیه -->
+        <div class="cg-card rc-count-card" id="sectionProductsGroup">
+            <div class="cg-card-head">
+                <div style="display:flex; align-items:center; gap:0.5rem;">
+                    <h3><i class="fas fa-carrot"></i> مواد اولیه سکشن</h3>
+                    <span class="cogs-count-badge" id="secProdCountBadge">{{ products|length }} کالا</span>
+                </div>
+                <span class="rc-head-note">مقادیر واردشده بر حسب واحد انتخابی به کوچک‌ترین واحد کالا تبدیل می‌شوند.</span>
+            </div>
+            <div class="rc-table-scroll">
+                <table class="cogs-table rc-count-table" id="secProductsTable">
+                    <thead>
+                        <tr>
+                            <th>نام کالا</th>
+                            <th>دسته‌بندی</th>
+                            <th>واحد شمارش</th>
+                            <th>مقدار شمارش</th>
+                            <th>منبع</th>
+                            <th>یادداشت</th>
+                        </tr>
+                    </thead>
+                    <tbody id="secProductsTbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- گروه ۲: نیمه‌آماده‌ها (prep) -->
+        <div class="cg-card rc-count-card" id="sectionPrepGroup">
+            <div class="cg-card-head">
+                <div style="display:flex; align-items:center; gap:0.5rem;">
+                    <h3><i class="fas fa-blender"></i> نیمه‌آماده‌ها و سس‌ها (Prep)</h3>
+                    <span class="rc-mini-badge is-prep">باز شدن خودکار به مواد اولیه</span>
+                    <span class="cogs-count-badge" id="secPrepCountBadge">{{ prep_items|length }} آیتم</span>
+                </div>
+                <span class="rc-head-note">نیمه‌آماده‌های شمارش‌شده بر اساس رسپی در محاسبات به مواد اولیه تبدیل می‌شوند.</span>
+            </div>
+            <div class="rc-table-scroll">
+                <table class="cogs-table rc-count-table" id="secPrepTable">
+                    <thead>
+                        <tr>
+                            <th>نام نیمه‌آماده</th>
+                            <th>بخش منو</th>
+                            <th>واحد</th>
+                            <th>مقدار شمارش</th>
+                            <th>منبع</th>
+                            <th>یادداشت</th>
+                        </tr>
+                    </thead>
+                    <tbody id="secPrepTbody"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- ═══════════════ تب ۳: انبارگردانی انبارها (آپشنال) ═══════════════ -->
+    <section class="rc-tab-panel{% if active_tab == 'warehouses' %} is-active{% endif %}"
+             id="tab-warehouses"
+             role="tabpanel">
+
+        <div class="rc-banner is-info">
+            <i class="fas fa-circle-info"></i>
+            <div class="rc-banner-body">
+                <strong>انبارگردانی انبارها کاملاً اختیاری است:</strong>
+                <span>به‌صورت پیش‌فرض سیستم بر اساس موجودی سیستمی انبار (بازسازی تاریخی تراکنش‌ها) محاسبه می‌کند. فقط در صورتی که انبارگردانی فیزیکی انجام داده‌اید سوییچ «استفاده از شمارش فیزیکی» را فعال کنید.</span>
+            </div>
+        </div>
+
+        <div class="cg-controls-bar rc-count-controls">
+            <div class="cg-segmented" id="whPhaseSwitch" role="group" aria-label="مرحله انبارگردانی">
+                <button type="button" class="seg-tab is-active" data-phase="opening">
+                    <i class="fas fa-sunrise"></i> اول دوره
+                </button>
+                <button type="button" class="seg-tab" data-phase="closing">
+                    <i class="fas fa-moon"></i> آخر دوره
+                </button>
+            </div>
+
+            <div class="rc-count-filters">
+                <select id="whCountSelect" class="cg-select" aria-label="انتخاب انبار">
+                    {% for wh in warehouses %}
+                    <option value="{{ wh.id }}">{{ wh.name }}</option>
+                    {% empty %}
+                    <option value="">انباری تعریف نشده است</option>
+                    {% endfor %}
+                </select>
+
+                <label class="rc-switch-pill" for="whUsePhysicalToggle">
+                    <input type="checkbox" id="whUsePhysicalToggle"
+                           {% if active_period.status == 'finalized' %}disabled{% endif %}>
+                    <span class="rc-switch-slider" aria-hidden="true"></span>
+                    <span>استفاده از شمارش فیزیکی انبار</span>
+                </label>
+
+                <div class="cg-search rc-inline-search">
+                    <i class="fas fa-search"></i>
+                    <input type="text" id="whCountSearch" placeholder="جستجوی کالا در انبار...">
+                </div>
+            </div>
+
+            <div class="rc-wh-actions">
+                <span class="rc-badge is-ok" id="whAdjVoucherBadge" style="display:none;"></span>
+                <button type="button" class="cg-btn cg-btn-soft" id="btnApplyWarehouseAdjust" style="display:none;"
+                        {% if active_period.status == 'finalized' %}disabled{% endif %}>
+                    <i class="fas fa-file-signature"></i>
+                    <span>اعمال حواله تعدیل انبار</span>
+                </button>
+                <button type="button" class="cg-btn cg-btn-primary rc-save-btn" id="btnSaveWarehouseCounts"
+                        {% if active_period.status == 'finalized' %}disabled{% endif %}>
+                    <i class="fas fa-floppy-disk"></i>
+                    <span>ذخیره انبارگردانی</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="cg-card rc-count-card">
+            <div class="cg-card-head">
+                <div style="display:flex; align-items:center; gap:0.5rem;">
+                    <h3><i class="fas fa-boxes"></i> مقایسه موجودی سیستمی و شمارش فیزیکی انبار</h3>
+                    <span class="rc-badge is-neutral" id="whModeStatusBadge">مبنای سیستمی</span>
+                </div>
+                <span class="rc-head-note" id="whModeHelpText">در حالت سیستمی، موجودی تاریخی سیستم مبنای محاسبه است.</span>
+            </div>
+            <div class="rc-table-scroll">
+                <table class="cogs-table rc-count-table" id="whCountsTable">
+                    <thead>
+                        <tr>
+                            <th>نام کالا</th>
+                            <th>واحد</th>
+                            <th>موجودی سیستمی</th>
+                            <th>شمارش فیزیکی</th>
+                            <th title="فیزیکی منهای سیستمی (منفی = کسری، مثبت = مازاد)">اختلاف (فیزیکی − سیستمی)</th>
+                            <th>ارزش اختلاف (ریال)</th>
+                            <th>یادداشت</th>
+                        </tr>
+                    </thead>
+                    <tbody id="whCountsTbody"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    {% endif %}
+</div>
+
+<!-- ═══════════════ مودال ۱: ایجاد دوره جدید ═══════════════ -->
+<div class="rc-modal" id="createPeriodModal" role="dialog" aria-modal="true" aria-labelledby="createPeriodTitle">
+    <div class="rc-modal-box is-medium" onclick="event.stopPropagation();">
+        <div class="rc-modal-head">
+            <div>
+                <h3 id="createPeriodTitle">ایجاد دوره جدید کنترل مصرف و هدررفت</h3>
+                <div class="rc-modal-sub">بازه زمانی شمسی و گزارش فروش منوی مرتبط را مشخص کنید</div>
+            </div>
+            <button type="button" class="rc-modal-close" data-close-modal="createPeriodModal" aria-label="بستن">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <form id="createPeriodForm">
+            <div class="rc-modal-body">
+                <div class="rc-form-grid">
+                    <div class="rc-form-field is-full">
+                        <label for="createTitle">عنوان دوره <span class="rc-req">*</span></label>
+                        <input type="text" id="createTitle" name="title" class="ui-input" required placeholder="مثلاً: دوره مهر ۱۴۰۵">
+                    </div>
+                    <div class="rc-form-field">
+                        <label>تاریخ شروع (شمسی) <span class="rc-req">*</span></label>
+                        {% include 'includes/jalali_date_group.html' with jd_name='period_start' jd_id='create_period_start' jd_value=active_period_start_jalali %}
+                    </div>
+                    <div class="rc-form-field">
+                        <label>تاریخ پایان (شمسی) <span class="rc-req">*</span></label>
+                        {% include 'includes/jalali_date_group.html' with jd_name='period_end' jd_id='create_period_end' jd_value=active_period_end_jalali %}
+                    </div>
+                    <div class="rc-form-field">
+                        <label for="createCogsReport">گزارش فروش منو (COGS)</label>
+                        <select id="createCogsReport" name="cogs_report_id" class="cg-select">
+                            <option value="">بدون اتصال (اختیاری)</option>
+                            {% for cr in cogs_reports %}
+                            <option value="{{ cr.id }}">گزارش #{{ cr.id }} ({{ cr.period_start|jalali_date }} تا {{ cr.period_end|jalali_date }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="rc-form-field">
+                        <label for="createPrevPeriod">دوره قبلی (برای انتقال موجودی)</label>
+                        <select id="createPrevPeriod" name="previous_period_id" class="cg-select">
+                            <option value="">ندارد</option>
+                            {% for p in periods %}
+                            <option value="{{ p.id }}"{% if active_period and p.id == active_period.id %} selected{% endif %}>{{ p.title }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="rc-form-field is-full">
+                        <label class="rc-checkbox-row">
+                            <input type="checkbox" id="createCarryOver" name="carry_over">
+                            <span>موجودی آخر دوره قبلی به‌عنوان موجودی اول این دوره منتقل شود (Carry Over)</span>
+                        </label>
+                    </div>
+                    <div class="rc-form-field is-full">
+                        <label for="createNotes">یادداشت</label>
+                        <textarea id="createNotes" name="notes" class="ui-textarea" rows="2" placeholder="توضیحات اختیاری دوره..."></textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="rc-modal-foot">
+                <button type="button" class="cg-btn cg-btn-ghost" data-close-modal="createPeriodModal">انصراف</button>
+                <button type="submit" class="cg-btn cg-btn-primary" id="btnSubmitCreatePeriod" style="margin-inline-start:auto;">
+                    <i class="fas fa-plus"></i> ساخت دوره
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ═══════════════ مودال ۲: ویرایش دوره و اتصال COGS ═══════════════ -->
+<div class="rc-modal" id="editPeriodModal" role="dialog" aria-modal="true" aria-labelledby="editPeriodTitle">
+    <div class="rc-modal-box is-medium" onclick="event.stopPropagation();">
+        <div class="rc-modal-head">
+            <div>
+                <h3 id="editPeriodTitle">ویرایش مشخصات دوره</h3>
+                <div class="rc-modal-sub">تغییر بازه، عنوان یا اتصال گزارش فروش منو (COGS)</div>
+            </div>
+            <button type="button" class="rc-modal-close" data-close-modal="editPeriodModal" aria-label="بستن">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <form id="editPeriodForm">
+            <div class="rc-modal-body">
+                <div class="rc-form-grid">
+                    <div class="rc-form-field is-full">
+                        <label for="editTitle">عنوان دوره <span class="rc-req">*</span></label>
+                        <input type="text" id="editTitle" name="title" class="ui-input" required value="{{ active_period.title|default:'' }}">
+                    </div>
+                    <div class="rc-form-field">
+                        <label>تاریخ شروع (شمسی) <span class="rc-req">*</span></label>
+                        {% include 'includes/jalali_date_group.html' with jd_name='period_start' jd_id='edit_period_start' jd_value=active_period_start_jalali %}
+                    </div>
+                    <div class="rc-form-field">
+                        <label>تاریخ پایان (شمسی) <span class="rc-req">*</span></label>
+                        {% include 'includes/jalali_date_group.html' with jd_name='period_end' jd_id='edit_period_end' jd_value=active_period_end_jalali %}
+                    </div>
+                    <div class="rc-form-field">
+                        <label for="editCogsReport">گزارش فروش منو (COGS)</label>
+                        <select id="editCogsReport" name="cogs_report_id" class="cg-select">
+                            <option value="">بدون اتصال</option>
+                            {% for cr in cogs_reports %}
+                            <option value="{{ cr.id }}"{% if active_period and active_period.cogs_report_id == cr.id %} selected{% endif %}>
+                                گزارش #{{ cr.id }} ({{ cr.period_start|jalali_date }} تا {{ cr.period_end|jalali_date }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="rc-form-field">
+                        <label for="editPrevPeriod">دوره قبلی</label>
+                        <select id="editPrevPeriod" name="previous_period_id" class="cg-select">
+                            <option value="">ندارد</option>
+                            {% for p in periods %}
+                            {% if not active_period or p.id != active_period.id %}
+                            <option value="{{ p.id }}"{% if active_period and active_period.previous_period_id == p.id %} selected{% endif %}>{{ p.title }}</option>
+                            {% endif %}
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="rc-form-field is-full">
+                        <label for="editNotes">یادداشت</label>
+                        <textarea id="editNotes" name="notes" class="ui-textarea" rows="2">{{ active_period.notes|default:'' }}</textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="rc-modal-foot">
+                <button type="button" class="cg-btn cg-btn-ghost" data-close-modal="editPeriodModal">انصراف</button>
+                <button type="submit" class="cg-btn cg-btn-primary" id="btnSubmitEditPeriod" style="margin-inline-start:auto;">
+                    <i class="fas fa-floppy-disk"></i> ذخیره تغییرات
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ═══════════════ مودال ۳: نگاشت سریع MenuSection به Department ═══════════════ -->
+<div class="rc-modal" id="sectionMappingModal" role="dialog" aria-modal="true" aria-labelledby="sectionMappingTitle">
+    <div class="rc-modal-box is-medium" onclick="event.stopPropagation();">
+        <div class="rc-modal-head">
+            <div>
+                <h3 id="sectionMappingTitle">نگاشت بخش‌های منو به سکشن‌های کافه</h3>
+                <div class="rc-modal-sub">برای تفکیک دقیق فروش منو به ازای هر سکشن، بخش منو را به دپارتمان مرتبط وصل کنید</div>
+            </div>
+            <button type="button" class="rc-modal-close" data-close-modal="sectionMappingModal" aria-label="بستن">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="rc-modal-body">
+            <div class="rc-table-scroll">
+                <table class="cogs-table" id="sectionMappingTable">
+                    <thead>
+                        <tr>
+                            <th>بخش در منو (MenuSection)</th>
+                            <th>نوع</th>
+                            <th>سکشن مرتبط در کافه (Department)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for ms in menu_sections %}
+                        <tr>
+                            <td style="font-weight:700;">{{ ms.name }}</td>
+                            <td>
+                                {% if ms.kind == 'prep' %}
+                                <span class="rc-mini-badge is-prep">نیمه‌آماده</span>
+                                {% else %}
+                                <span class="rc-mini-badge is-info">منوی فروش</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <select class="cg-select rc-mapping-select" data-menu-section-id="{{ ms.id }}">
+                                    <option value="">— بدون اتصال —</option>
+                                    {% for dept in departments %}
+                                    <option value="{{ dept.id }}"{% if ms.department_id == dept.id %} selected{% endif %}>
+                                        {{ dept.name }}{% if not dept.is_recipe_department %} (غیرمنویی){% endif %}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="3" class="cogs-empty">بخش منویی تعریف نشده است.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="rc-modal-foot">
+            <button type="button" class="cg-btn cg-btn-ghost" data-close-modal="sectionMappingModal">بستن</button>
+            <button type="button" class="cg-btn cg-btn-primary" id="btnSaveSectionMappings" style="margin-inline-start:auto;">
+                <i class="fas fa-floppy-disk"></i> ذخیره نگاشت‌ها
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════ مودال ۴: جزئیات Drill-down کالا ═══════════════ -->
+<div class="rc-modal" id="itemDetailModal" role="dialog" aria-modal="true" aria-labelledby="itemDetailTitle">
+    <div class="rc-modal-box is-wide" onclick="event.stopPropagation();">
+        <div class="rc-modal-head">
+            <div>
+                <h3 id="itemDetailTitle">جزئیات کنترل مصرف کالا</h3>
+                <div class="rc-modal-sub" id="itemDetailSubtitle">—</div>
+            </div>
+            <button type="button" class="rc-modal-close" data-close-modal="itemDetailModal" aria-label="بستن">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="rc-modal-body" id="itemDetailBody">
+            <!-- توسط reconciliation.js پر می‌شود -->
+        </div>
+        <div class="rc-modal-foot">
+            <button type="button" class="cg-btn cg-btn-ghost" data-close-modal="itemDetailModal">بستن</button>
+        </div>
+    </div>
+</div>
+
+<!-- کانتینر Toast -->
+<div class="rc-toast-container" id="rcToastContainer" aria-live="polite" aria-atomic="true"></div>
+{% endblock %}
+
+{% block extra_js %}
+{{ bootstrap_data|json_script:"reconciliation-bootstrap" }}
+<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script src="{% static 'js/jalali_date_group.js' %}?v=20261202a"></script>
+<script src="{% static 'js/reconciliation.js' %}?v=20261202a"></script>
+{% endblock %}

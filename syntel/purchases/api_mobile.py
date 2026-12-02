@@ -1398,6 +1398,17 @@ def mobile_warehouse_vouchers(request, cafe_code: str):
     if not isinstance(raw_items, list) or not raw_items:
         return Response({"detail": "حداقل یک قلم کالا برای حواله وارد کنید."}, status=status.HTTP_400_BAD_REQUEST)
 
+    # اگر انبار در درخواست مشخص نشده باشد، از انبار مقصد پیش‌فرض کالاها استخراج می‌شود
+    if (v_type == "receipt" and dst_wh is None) or (v_type in ("issue", "waste") and src_wh is None):
+        first_pid = raw_items[0].get("product_id") if isinstance(raw_items[0], dict) else None
+        if str(first_pid or "").isdigit():
+            first_prod = Product.objects.select_related("destination_warehouse").filter(id=int(first_pid), cafe=cafe).first()
+            if first_prod and first_prod.destination_warehouse and first_prod.destination_warehouse.is_active and first_prod.destination_warehouse.cafe_id == cafe.id:
+                if v_type == "receipt":
+                    dst_wh = first_prod.destination_warehouse
+                else:
+                    src_wh = first_prod.destination_warehouse
+
     try:
         with transaction.atomic():
             voucher = WarehouseVoucher(

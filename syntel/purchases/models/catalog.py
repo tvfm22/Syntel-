@@ -95,6 +95,15 @@ class Product(models.Model):
     current_stock = models.PositiveIntegerField(default=0, verbose_name="موجودی فعلی")
     shelf_life_days = models.PositiveIntegerField(null=True, blank=True, verbose_name='عمر مفید (روز)',
                                                   help_text='مدت زمان ماندگاری محصول به روز؛ مثال: 180')
+    destination_warehouse = models.ForeignKey(
+        'Warehouse',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='destination_products',
+        verbose_name='انبار مقصد',
+        help_text='انبار پیش‌فرض مقصد برای نگهداری و ورود این محصول',
+    )
     usage_location = models.CharField(max_length=20, choices=DEPARTMENT_CHOICES, default='general', verbose_name='محل استفاده')
     departments = models.ManyToManyField(
         'Department',

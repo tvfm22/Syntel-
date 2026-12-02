@@ -351,6 +351,23 @@
                     </div>
                 </div>
 
+                <div class="ui-field">
+                    <label for="destination_warehouse" class="ui-field-label">انبار مقصد</label>
+                    <select id="destination_warehouse" name="destination_warehouse" class="ui-select">
+                        <option value="">انتخاب خودکار بر اساس دسته‌بندی</option>
+                        {% for wh in warehouses %}
+                        <option value="{{ wh.id }}"
+                                {% if form_data and form_data.destination_warehouse == wh.id|stringformat:"s" %}selected
+                                {% elif not form_data and product and product.destination_warehouse_id == wh.id %}selected{% endif %}>
+                            {{ wh.name }}{% if wh.code %} ({{ wh.code }}){% endif %}
+                        </option>
+                        {% endfor %}
+                    </select>
+                    <span class="ui-field-hint">
+                        در صورت عدم تغییر، بر اساس دسته‌بندی و نوع کالا به‌صورت خودکار تعیین می‌شود (سردخانه مثبت/منفی یا انبار مرکزی).
+                    </span>
+                </div>
+
                 {% if mode == 'edit_product' %}
                 <div class="ui-field">
                     <label for="description" class="ui-field-label">توضیحات</label>
@@ -554,6 +571,64 @@ document.addEventListener('DOMContentLoaded', function() {
 
         if (!isValid) e.preventDefault();
     });
+
+    // پیشنهاد خودکار انبار مقصد هنگام تعریف محصول جدید
+    const IS_CREATE_MODE = {% if mode == 'edit_product' %}false{% else %}true{% endif %};
+    const catSelect = document.getElementById('category');
+    const nameInputEl = document.getElementById('name');
+    const whSelect = document.getElementById('destination_warehouse');
+    const DEFAULT_WH_BY_CAT = {{ default_wh_by_category_json|safe }};
+    const WH_KEY_IDS = {{ wh_key_ids_json|safe }};
+    if (IS_CREATE_MODE && catSelect && whSelect) {
+        let userOverrodeWh = Boolean(whSelect.value);
+        whSelect.addEventListener('change', function() {
+            userOverrodeWh = Boolean(whSelect.value);
+        });
+        function normFa(s) {
+            return (s || '').replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/\u200c/g, ' ').replace(/\s+/g, ' ').trim();
+        }
+        function suggestWarehouseId() {
+            const catId = catSelect.value;
+            const catOpt = catSelect.options[catSelect.selectedIndex];
+            const catName = normFa(catOpt ? catOpt.textContent : '');
+            const pName = normFa(nameInputEl ? nameInputEl.value : '');
+            if (!catId) return WH_KEY_IDS.central || '';
+            const isProduce = catName.includes('صیفی') || catName.includes('سبزی') || catName.includes('تره بار') || (catName.includes('میوه') && !catName.includes('خشک'));
+            if (isProduce) {
+                const neg = ['توت فرنگی منجمد', 'توت فرنگی مجمد', 'آلبالو منجمد', 'آلبالو مجمد', 'ردکارنت', 'زرشک'];
+                if (neg.some(k => pName.includes(k)) || (pName.includes('انبه') && (pName.includes('منجمد') || pName.includes('مجمد')))) {
+                    return WH_KEY_IDS.negative || DEFAULT_WH_BY_CAT[catId] || '';
+                }
+                return WH_KEY_IDS.positive || DEFAULT_WH_BY_CAT[catId] || '';
+            }
+            const isDairy = catName.includes('لبنیات') || catName.includes('تخم مرغ');
+            if (isDairy) {
+                if (['کره حیوانی', 'پنیر پیتزا تهران ناپول', 'پنیر پارمسان', 'پنیر چدار'].some(k => pName.includes(k))) {
+                    return WH_KEY_IDS.negative || DEFAULT_WH_BY_CAT[catId] || '';
+                }
+                if (pName.includes('شیر عسل') || pName.includes('شیر بادام') || pName.includes('دوغ') || pName.startsWith('خامه')) {
+                    return WH_KEY_IDS.central || DEFAULT_WH_BY_CAT[catId] || '';
+                }
+                return WH_KEY_IDS.positive || DEFAULT_WH_BY_CAT[catId] || '';
+            }
+            const isMeat = catName.includes('گوشت') || catName.includes('پروتئین') || (catName.includes('مرغ') && !catName.includes('تخم مرغ'));
+            if (isMeat) {
+                if (pName.includes('سوسیس شکاری') || pName.includes('سویسیس شکاری') || (pName.includes('هات داگ') && pName.includes('پرسنلی'))) {
+                    return WH_KEY_IDS.positive || DEFAULT_WH_BY_CAT[catId] || '';
+                }
+                return WH_KEY_IDS.negative || DEFAULT_WH_BY_CAT[catId] || '';
+            }
+            return DEFAULT_WH_BY_CAT[catId] || WH_KEY_IDS.central || '';
+        }
+        function applyAutoWh() {
+            if (userOverrodeWh) return;
+            const suggested = suggestWarehouseId();
+            if (suggested) whSelect.value = String(suggested);
+        }
+        catSelect.addEventListener('change', applyAutoWh);
+        if (nameInputEl) nameInputEl.addEventListener('input', applyAutoWh);
+        applyAutoWh();
+    }
 });
 </script>
 {% endblock %}

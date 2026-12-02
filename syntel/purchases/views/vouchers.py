@@ -58,6 +58,7 @@ VOUCHER_WAREHOUSE_FIELDS = {
 
 
 _VOUCHER_DEPARTMENT_TYPES = {'direct_delivery'}
+_VOUCHER_OPTIONAL_DEPARTMENT_TYPES = {'waste', 'issue', 'sale'}
 _VOUCHER_EDIT_ROLES = frozenset({'store', 'purchasing', 'manager', 'admin', 'ceo', 'warehouse'})
 
 
@@ -132,7 +133,8 @@ def _voucher_datetime_from_input(raw, default_time=None):
 def _voucher_form_options(cafe, warehouse_id=None):
     """گزینه‌های فرم حواله — فقط داده‌های کافهٔ فعلی"""
     products = (Product.objects.filter(cafe=cafe, is_active=True)
-                .select_related('category', 'unit').order_by('category__name', 'name'))
+                .select_related('category', 'unit', 'destination_warehouse')
+                .order_by('category__name', 'name'))
     units = Unit.objects.filter(cafe=cafe)
     # موجودی‌های همهٔ انبارهای کافه بارگذاری می‌شوند تا با انتخاب یا تغییر انبار
     # در سمت کلاینت، موجودی همان انبار بلافاصله نمایش داده شود.
@@ -162,7 +164,7 @@ def _parse_voucher_lines(request, cafe, voucher_type):
         if not pid:
             continue
         try:
-            product = Product.objects.get(id=int(pid), cafe=cafe)
+            product = Product.objects.select_related('unit', 'destination_warehouse').get(id=int(pid), cafe=cafe)
         except (Product.DoesNotExist, ValueError, TypeError):
             errors.append(f'قلم {idx + 1}: محصول نامعتبر یا متعلق به کافهٔ دیگر است')
             continue
@@ -365,6 +367,46 @@ def voucher_list(request: HttpRequest) -> HttpResponse:
     })
 
 
+def _group_voucher_lines_by_warehouse(voucher_type, src_wh, dst_wh, lines, cafe):
+    """در صورت انتخاب‌نشدن انبار در فرم، انبار هر قلم از روی `product.destination_warehouse`
+    تعیین و در صورت تفاوت انبار اقلام، به چند حواله تفکیک می‌شود."""
+    fields_needed = VOUCHER_WAREHOUSE_FIELDS.get(voucher_type, [])
+    if voucher_type == 'transfer':
+        if src_wh is None and dst_wh is not None and lines:
+            whs = {
+                l['product'].destination_warehouse_id: l['product'].destination_warehouse
+                for l in lines
+                if l['product'].destination_warehouse_id
+                and l['product'].destination_warehouse.is_active
+                and l['product'].destination_warehouse.cafe_id == cafe.id
+            }
+            if len(whs) == 1:
+                candidate = next(iter(whs.values()))
+                if candidate.id != dst_wh.id:
+                    src_wh = candidate
+        return [(src_wh, dst_wh, lines)], None
+
+    if fields_needed == ['destination'] and dst_wh is None:
+        groups = {}
+        for line in lines:
+            wh = line['product'].destination_warehouse
+            if not (wh and wh.is_active and wh.cafe_id == cafe.id):
+                return None, 'انبار مقصد را انتخاب کنید (برای برخی کالاها انبار پیش‌فرض تعریف نشده است).'
+            groups.setdefault(wh.id, (wh, []))[1].append(line)
+        return [(src_wh, wh, grp_lines) for wh, grp_lines in groups.values()], None
+
+    if fields_needed == ['source'] and src_wh is None:
+        groups = {}
+        for line in lines:
+            wh = line['product'].destination_warehouse
+            if not (wh and wh.is_active and wh.cafe_id == cafe.id):
+                return None, 'انبار مبدأ را انتخاب کنید (برای برخی کالاها انبار پیش‌فرض تعریف نشده است).'
+            groups.setdefault(wh.id, (wh, []))[1].append(line)
+        return [(wh, dst_wh, grp_lines) for wh, grp_lines in groups.values()], None
+
+    return [(src_wh, dst_wh, lines)], None
+
+
 @custom_login_required
 @role_required(['store', 'purchasing', 'manager', 'admin', 'ceo', 'warehouse'])
 def voucher_create(request: HttpRequest, voucher_type: str) -> HttpResponse:
@@ -390,7 +432,7 @@ def voucher_create(request: HttpRequest, voucher_type: str) -> HttpResponse:
         src_wh = get_scoped_object_or_404(Warehouse, request, id=src_id) if src_id else None
         dst_wh = get_scoped_object_or_404(Warehouse, request, id=dst_id) if dst_id else None
 
-        # بخش گیرندهٔ «تحویل مستقیم» — فقط بخش‌های کافهٔ فعلی معتبرند
+        # بخش گیرنده/مرتبط — اجباری برای «تحویل مستقیم» و اختیاری برای خروج/ضایعات/فروش
         dept = None
         if voucher_type in _VOUCHER_DEPARTMENT_TYPES:
             dept_id_str = request.POST.get('department', '').strip()
@@ -404,10 +446,29 @@ def voucher_create(request: HttpRequest, voucher_type: str) -> HttpResponse:
                      'form_date': _jalali_input_value(request.POST.get('date', '')),
                      'form_source_wh': src_wh, 'form_dest_wh': dst_wh})
             dept = get_scoped_object_or_404(Department, request, id=int(dept_id_str))
+        elif voucher_type in _VOUCHER_OPTIONAL_DEPARTMENT_TYPES:
+            dept_id_str = request.POST.get('department', '').strip()
+            if dept_id_str:
+                if not dept_id_str.isdigit():
+                    messages.error(request, 'بخش انتخاب‌شده معتبر نیست')
+                    return _render_voucher_form(
+                        request, cafe, voucher_type, src_wh or dst_wh,
+                        {'form_errors': ['بخش انتخاب‌شده معتبر نیست'],
+                         'prefill_items': _voucher_prefill_items(request, cafe),
+                         'form_description': request.POST.get('description', ''),
+                         'form_date': _jalali_input_value(request.POST.get('date', '')),
+                         'form_source_wh': src_wh, 'form_dest_wh': dst_wh})
+                dept = get_scoped_object_or_404(Department, request, id=int(dept_id_str))
 
         lines, errors = _parse_voucher_lines(request, cafe, voucher_type)
         if not lines and not errors:
             errors.append('حداقل یک قلم کالا وارد کنید')
+
+        groups = None
+        if lines and not errors:
+            groups, wh_err = _group_voucher_lines_by_warehouse(voucher_type, src_wh, dst_wh, lines, cafe)
+            if wh_err:
+                errors.append(wh_err)
 
         # تاریخ فرم شمسی است؛ ساعتِ سند از لحظهٔ ثبت گرفته می‌شود
         date_str = request.POST.get('date', '').strip()
@@ -427,36 +488,39 @@ def voucher_create(request: HttpRequest, voucher_type: str) -> HttpResponse:
                                          'form_source_wh': src_wh, 'form_dest_wh': dst_wh})
 
         description = request.POST.get('description', '').strip()
+        created_vouchers = []
 
         try:
             with transaction.atomic():
-                voucher = WarehouseVoucher(
-                    cafe=cafe,
-                    voucher_type=voucher_type,
-                    status='draft' if action == 'draft' else 'submitted',
-                    voucher_number=next_voucher_number(cafe.id, voucher_type),
-                    source_warehouse=src_wh,
-                    destination_warehouse=dst_wh,
-                    department=dept,
-                    date=vdate,
-                    description=description,
-                    created_by=request.user,
-                )
-                try:
-                    voucher.full_clean(exclude=['voucher_number', 'status', 'created_by', 'approver', 'approved_at'])
-                except ValidationError as exc:
-                    raise VoucherValidationError(f'سند ناسازگار است: {exc}')
-                save_voucher_with_number(voucher, cafe.id, voucher_type)
+                for grp_src_wh, grp_dst_wh, grp_lines in groups:
+                    voucher = WarehouseVoucher(
+                        cafe=cafe,
+                        voucher_type=voucher_type,
+                        status='draft' if action == 'draft' else 'submitted',
+                        voucher_number=next_voucher_number(cafe.id, voucher_type),
+                        source_warehouse=grp_src_wh,
+                        destination_warehouse=grp_dst_wh,
+                        department=dept,
+                        date=vdate,
+                        description=description,
+                        created_by=request.user,
+                    )
+                    try:
+                        voucher.full_clean(exclude=['voucher_number', 'status', 'created_by', 'approver', 'approved_at'])
+                    except ValidationError as exc:
+                        raise VoucherValidationError(f'سند ناسازگار است: {exc}')
+                    save_voucher_with_number(voucher, cafe.id, voucher_type)
 
-                for line in lines:
-                    WarehouseVoucherItem.objects.create(voucher=voucher, **line)
+                    for line in grp_lines:
+                        WarehouseVoucherItem.objects.create(voucher=voucher, **line)
 
-                if action != 'draft':
-                    if voucher_type in WarehouseVoucher.APPROVAL_REQUIRED_TYPES:
-                        # ثبت شد؛ نهایی‌سازی بعد از تأیید مدیر
-                        pass
-                    else:
-                        finalize_voucher(voucher, finalized_by=request.user)
+                    if action != 'draft':
+                        if voucher_type in WarehouseVoucher.APPROVAL_REQUIRED_TYPES:
+                            # ثبت شد؛ نهایی‌سازی بعد از تأیید مدیر
+                            pass
+                        else:
+                            finalize_voucher(voucher, finalized_by=request.user)
+                    created_vouchers.append(voucher)
         except InventoryServiceError as exc:
             messages.error(request, f'حواله ثبت نشد: {exc}')
             return _render_voucher_form(request, cafe, voucher_type, src_wh or dst_wh,
@@ -467,6 +531,17 @@ def voucher_create(request: HttpRequest, voucher_type: str) -> HttpResponse:
                                          'form_source_wh': src_wh, 'form_dest_wh': dst_wh,
                                          'selected_department': dept})
 
+        if len(created_vouchers) > 1:
+            nums = '، '.join(v.voucher_number for v in created_vouchers)
+            if action == 'draft':
+                messages.success(request, f'{len(created_vouchers)} پیش‌نویس حواله بر اساس انبار کالاها ثبت شد: {nums}')
+            elif voucher_type in WarehouseVoucher.APPROVAL_REQUIRED_TYPES:
+                messages.success(request, f'{len(created_vouchers)} حواله ثبت شد و در انتظار تأیید مدیر است: {nums}')
+            else:
+                messages.success(request, f'{len(created_vouchers)} حواله بر اساس انبار کالاها نهایی‌سازی شد: {nums}')
+            return redirect('voucher_list', cafe_code=cafe.code)
+
+        voucher = created_vouchers[0]
         if action == 'draft':
             messages.success(request, f'پیش‌نویس حواله {voucher.voucher_number} ثبت شد.')
         elif voucher_type in WarehouseVoucher.APPROVAL_REQUIRED_TYPES:
@@ -596,6 +671,18 @@ def voucher_edit(request: HttpRequest, voucher_id: int) -> HttpResponse:
                     src_wh=src_wh, dst_wh=dst_wh, dept=None, edit_reason=edit_reason,
                 )
             dept = get_scoped_object_or_404(Department, request, id=int(dept_id_str))
+        elif voucher.voucher_type in _VOUCHER_OPTIONAL_DEPARTMENT_TYPES and 'department' in request.POST:
+            dept_id_str = request.POST.get('department', '').strip()
+            if not dept_id_str:
+                dept = None
+            elif not dept_id_str.isdigit():
+                messages.error(request, 'بخش انتخاب‌شده معتبر نیست')
+                return _render_edit_error(
+                    ['بخش انتخاب‌شده معتبر نیست'],
+                    src_wh=src_wh, dst_wh=dst_wh, dept=None, edit_reason=edit_reason,
+                )
+            else:
+                dept = get_scoped_object_or_404(Department, request, id=int(dept_id_str))
 
         lines, errors = _parse_voucher_lines(request, cafe, voucher.voucher_type)
         if not lines and not errors:

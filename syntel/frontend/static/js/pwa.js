@@ -27,6 +27,14 @@
         return !isCriOS && !isFxiOS;
     }
 
+    function isMobilePhone() {
+        var ua = window.navigator.userAgent || '';
+        if (/android.*mobile|iphone|ipod|blackberry|iemobile|opera mini|webos/i.test(ua)) {
+            return true;
+        }
+        return /iphone|ipod/i.test(ua) && isIosSafari();
+    }
+
     function wasInstallBannerDismissed() {
         try {
             var raw = window.localStorage.getItem(INSTALL_DISMISSED_KEY);
@@ -181,7 +189,7 @@
     }
 
     function revealInstallButtons() {
-        if (isStandaloneMode()) return;
+        if (isStandaloneMode() || !isMobilePhone()) return;
         document.querySelectorAll('[data-pwa-install-btn]').forEach(function (el) {
             el.hidden = false;
             el.removeAttribute('hidden');
@@ -323,7 +331,7 @@
     }
 
     function showInstallBanner() {
-        if (!document.body || isStandaloneMode() || wasInstallBannerDismissed()) return;
+        if (!document.body || isStandaloneMode() || !isMobilePhone() || wasInstallBannerDismissed()) return;
         if (window.location.pathname === '/offline/') return;
         injectPwaStyles();
         if (document.getElementById('kuker-pwa-install-banner')) return;
@@ -370,6 +378,7 @@
     }
 
     function triggerInstallFlow() {
+        if (!isMobilePhone()) return;
         if (deferredPrompt) {
             var promptEvent = deferredPrompt;
             deferredPrompt = null;
@@ -445,6 +454,11 @@
 
     window.addEventListener('beforeinstallprompt', function (event) {
         event.preventDefault();
+        if (!isMobilePhone()) {
+            deferredPrompt = null;
+            hideInstallButtons();
+            return;
+        }
         deferredPrompt = event;
         revealInstallButtons();
         if (document.readyState === 'loading') {
@@ -461,7 +475,7 @@
     });
 
     function onDomReady() {
-        if (isStandaloneMode()) {
+        if (isStandaloneMode() || !isMobilePhone()) {
             hideInstallButtons();
         } else if (deferredPrompt || isIosSafari()) {
             revealInstallButtons();

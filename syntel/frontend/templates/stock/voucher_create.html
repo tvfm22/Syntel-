@@ -217,9 +217,9 @@
             <div class="ui-form-grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));">
                 {% if 'source' in warehouse_fields %}
                 <div class="ui-field">
-                    <label class="ui-field-label"><i class="fas fa-warehouse" style="color:var(--primary)"></i> انبار مبدأ <span style="color:var(--ui-danger)">*</span></label>
-                    <select name="source_warehouse" id="source_warehouse" class="ui-select" required>
-                        <option value="">انتخاب انبار...</option>
+                    <label class="ui-field-label"><i class="fas fa-warehouse" style="color:var(--primary)"></i> انبار مبدأ {% if voucher_type == 'transfer' %}<span style="color:var(--ui-danger)">*</span>{% endif %}</label>
+                    <select name="source_warehouse" id="source_warehouse" class="ui-select"{% if voucher_type == 'transfer' %} required{% endif %}>
+                        <option value="">{% if voucher_type == 'transfer' %}انتخاب انبار...{% else %}انتخاب خودکار از انبار محصول...{% endif %}</option>
                         {% for wh in warehouses %}
                         <option value="{{ wh.id }}"{% if form_source_wh and form_source_wh.id == wh.id or edit_source_wh and edit_source_wh.id == wh.id %} selected{% endif %}>
                             {{ wh.name }}{% if wh.allow_negative_stock %} [موجودی منفی مجاز]{% endif %}{% for dept in wh.departments.all %}{% if dept.is_department_warehouse %} (انبار بخش: {{ dept.name }}){% else %} (انبار مرکزی: {{ dept.name }}){% endif %}{% endfor %}
@@ -232,9 +232,9 @@
                 <div class="ui-field">
                     <label class="ui-field-label"><i class="fas fa-warehouse" style="color:var(--primary)"></i>
                         {% if voucher_type == 'direct_delivery' %}انبار (محل عبور کالا){% else %}انبار مقصد{% endif %}
-                        <span style="color:var(--ui-danger)">*</span></label>
-                    <select name="dest_warehouse" id="dest_warehouse" class="ui-select" required>
-                        <option value="">انتخاب انبار...</option>
+                        {% if voucher_type == 'transfer' %}<span style="color:var(--ui-danger)">*</span>{% endif %}</label>
+                    <select name="dest_warehouse" id="dest_warehouse" class="ui-select"{% if voucher_type == 'transfer' %} required{% endif %}>
+                        <option value="">{% if voucher_type == 'transfer' %}انتخاب انبار...{% else %}انتخاب خودکار از انبار محصول...{% endif %}</option>
                         {% for wh in warehouses %}
                         <option value="{{ wh.id }}"{% if form_dest_wh and form_dest_wh.id == wh.id or edit_dest_wh and edit_dest_wh.id == wh.id %} selected{% endif %}>
                             {{ wh.name }}{% if wh.allow_negative_stock %} [موجودی منفی مجاز]{% endif %}{% for dept in wh.departments.all %}{% if dept.is_department_warehouse %} (انبار بخش: {{ dept.name }}){% else %} (انبار مرکزی: {{ dept.name }}){% endif %}{% endfor %}
@@ -243,11 +243,11 @@
                     </select>
                 </div>
                 {% endif %}
-                {% if voucher_type == 'direct_delivery' %}
+                {% if voucher_type == 'direct_delivery' or voucher_type == 'waste' or voucher_type == 'issue' or voucher_type == 'sale' %}
                 <div class="ui-field">
-                    <label class="ui-field-label"><i class="fas fa-users" style="color:var(--primary)"></i> بخش گیرنده <span style="color:var(--ui-danger)">*</span></label>
-                    <select name="department" id="department" class="ui-select" required>
-                        <option value="">انتخاب بخش...</option>
+                    <label class="ui-field-label" for="department"><i class="fas fa-users" style="color:var(--primary)"></i> {% if voucher_type == 'direct_delivery' %}بخش گیرنده <span style="color:var(--ui-danger)">*</span>{% else %}بخش مرتبط (اختیاری){% endif %}</label>
+                    <select name="department" id="department" class="ui-select"{% if voucher_type == 'direct_delivery' %} required{% endif %}>
+                        <option value="">{% if voucher_type == 'direct_delivery' %}انتخاب بخش...{% else %}بدون انتخاب بخش (اختیاری){% endif %}</option>
                         {% for dept in departments %}
                         <option value="{{ dept.id }}"{% if selected_department and selected_department.id == dept.id %} selected{% endif %}>{{ dept.name }}</option>
                         {% endfor %}
@@ -337,7 +337,8 @@
         {% for p in products %}
         { id: {{ p.id }}, name: "{{ p.name|escapejs }}",
           unit_id: {{ p.unit_id|default:'null' }},
-          unit_name: "{{ p.unit.name|default:''|escapejs }}" },
+          unit_name: "{{ p.unit.name|default:''|escapejs }}",
+          warehouse_id: {{ p.destination_warehouse_id|default:'null' }} },
         {% endfor %}
     ];
 
@@ -411,6 +412,12 @@
         }
         var wh = selectedWarehouseId();
         if (!wh) {
+            var prodObj = findProduct(pid);
+            if (prodObj && prodObj.warehouse_id) {
+                wh = String(prodObj.warehouse_id);
+            }
+        }
+        if (!wh) {
             badge.textContent = '—';
             badge.className = 'row-stock-badge';
             badge.title = 'ابتدا انبار را انتخاب کنید';
@@ -456,6 +463,39 @@
         } else {
             unitHidden.value = '';
             unitDisplay.value = '';
+        }
+    }
+
+    var voucherType = "{{ voucher_type|escapejs }}";
+    var userPickedWarehouse = Boolean(selectedWarehouseId());
+    ['source_warehouse', 'dest_warehouse'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) {
+            el.addEventListener('change', function () {
+                userPickedWarehouse = Boolean(el.value);
+            });
+        }
+    });
+
+    function syncAutoWarehouseFromRows() {
+        if (voucherType === 'transfer' || userPickedWarehouse) return;
+        var targetEl = document.getElementById('source_warehouse') || document.getElementById('dest_warehouse');
+        if (!targetEl) return;
+        var whIds = {};
+        var rows = container.querySelectorAll('.item-row');
+        for (var i = 0; i < rows.length; i++) {
+            var pid = rows[i].querySelector('.row-product-id').value;
+            if (!pid) continue;
+            var p = findProduct(pid);
+            if (p && p.warehouse_id) {
+                whIds[String(p.warehouse_id)] = true;
+            }
+        }
+        var keys = Object.keys(whIds);
+        if (keys.length === 1) {
+            targetEl.value = keys[0];
+        } else if (keys.length > 1) {
+            targetEl.value = '';
         }
     }
 
@@ -574,6 +614,7 @@
             hidden.value = p.id;
             input.classList.remove('invalid');
             closeDrop();
+            syncAutoWarehouseFromRows();
             updateRowUnit(row);
             updateRowStock(row);
         }
@@ -757,6 +798,20 @@
             e.preventDefault();
             alert(problem);
             return;
+        }
+
+        // ۲.۵) اگر در فرم انباری انتخاب نشده، همهٔ کالاهای انتخاب‌شده باید انبار پیش‌فرض داشته باشند
+        if (voucherType !== 'transfer' && !selectedWarehouseId()) {
+            var missingWh = false;
+            rows.forEach(function (r) {
+                var p = findProduct(r.querySelector('.row-product-id').value);
+                if (!p || !p.warehouse_id) missingWh = true;
+            });
+            if (missingWh) {
+                e.preventDefault();
+                alert('لطفاً انبار را انتخاب کنید (برای برخی کالاها انبار پیش‌فرض تعریف نشده است).');
+                return;
+            }
         }
 
         // ۳) مهار ثبت دوباره — با تاخیر تا نام/مقدارِ دکمهٔ زده‌شده ارسال شود

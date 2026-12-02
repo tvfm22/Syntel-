@@ -21,6 +21,7 @@ from .views import orders
 from .views import payments
 from .views import price_dashboard
 from .views import purchasing
+from .views import reconciliation
 from .views import reports
 from .views import request_management
 from .views import requests
@@ -259,6 +260,16 @@ cafe_urlpatterns = [
          name='cogs_menu_item_create'),
     path('cogs/item/add/', cv(cogs_items.cogs_item_add), name='cogs_item_add'),
     path('cogs/menu-item/add/', cv(cogs_items.cogs_menu_item_add), name='cogs_menu_item_add'),
+    # کنترل مصرف و هدررفت (Reconciliation)
+    path('cogs/reconciliation/', cv(reconciliation.reconciliation_dashboard), name='reconciliation_dashboard'),
+    path('cogs/reconciliation/periods/create/', cv(reconciliation.reconciliation_period_create), name='reconciliation_period_create'),
+    path('cogs/reconciliation/periods/<int:period_id>/update/', cv(reconciliation.reconciliation_period_update), name='reconciliation_period_update'),
+    path('cogs/reconciliation/periods/<int:period_id>/finalize/', cv(reconciliation.reconciliation_period_finalize), name='reconciliation_period_finalize'),
+    path('cogs/reconciliation/periods/<int:period_id>/delete/', cv(reconciliation.reconciliation_period_delete), name='reconciliation_period_delete'),
+    path('cogs/reconciliation/periods/<int:period_id>/section-counts/', cv(reconciliation.reconciliation_section_counts_api), name='reconciliation_section_counts_api'),
+    path('cogs/reconciliation/periods/<int:period_id>/warehouse-counts/', cv(reconciliation.reconciliation_warehouse_counts_api), name='reconciliation_warehouse_counts_api'),
+    path('cogs/reconciliation/periods/<int:period_id>/warehouse-adjust/', cv(reconciliation.reconciliation_warehouse_apply_adjustment), name='reconciliation_warehouse_apply_adjustment'),
+    path('cogs/reconciliation/periods/<int:period_id>/export.csv', cv(reconciliation.reconciliation_export_csv), name='reconciliation_export_csv'),
     # Advanced Analytics URLs
     path('analytics/', cv(analytics.analytics_dashboard), name='analytics_dashboard'),
     path('analytics/purchase/', cv(analytics.purchase_analytics), name='purchase_analytics'),
