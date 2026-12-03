@@ -60,7 +60,7 @@
             <a href="{% url 'stock_by_category' cafe_code=cafe_code %}" class="ui-btn ui-btn-ghost">
                 <i class="fas fa-arrow-right"></i> دسته‌بندی‌ها
             </a>
-            {% if category %}
+            {% if category and user.is_superuser or category and user.role in 'admin,manager,purchasing' %}
             <a href="{% url 'category_update' cafe_code=cafe_code category_id=category.id %}" class="ui-btn ui-btn-ghost">
                 <i class="fas fa-edit"></i> ویرایش دسته
             </a>
@@ -146,7 +146,7 @@
                     </div>
                     <div class="meta-item ui-num">
                         <strong>آخرین بروزرسانی</strong>
-                        {{ item.last_updated|date:"Y/m/d H:i" }}
+                        {{ item.last_updated|jalali_datetime }}
                     </div>
                 </div>
                 <div class="stock-actions">

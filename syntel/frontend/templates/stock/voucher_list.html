@@ -34,8 +34,39 @@
         gap: 0.75rem; align-items: end; margin-top: 0.75rem;
     }
 
+    form.ui-controls-card { overflow: visible; }
+    /* ── انتخاب تایپی محصول در فیلتر (مشابه ثبت حواله) ── */
+    .prod-ac { position: relative; }
+    .prod-ac .prod-ac-input { padding-inline-end: 2rem; }
+    .prod-ac-clear {
+        position: absolute; top: 50%; inset-inline-end: 0.45rem; transform: translateY(-50%);
+        width: 22px; height: 22px; border: none; border-radius: 6px;
+        background: transparent; color: var(--text-muted, #94A3B8);
+        cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+        font-size: 0.75rem; padding: 0;
+    }
+    .prod-ac-clear:hover { background: var(--gray-100, #F1F5F9); color: var(--text-primary, #0F172A); }
+    .prod-ac-clear[hidden] { display: none; }
+    .prod-ac-drop {
+        position: absolute; top: calc(100% + 3px); right: 0; left: 0; z-index: 60;
+        background: var(--bg-card, #FFFFFF); border: 1px solid var(--border-default, #E2E8F0);
+        border-radius: 10px; box-shadow: 0 12px 28px rgba(15,23,42,.15);
+        max-height: 230px; overflow-y: auto; text-align: right;
+    }
+    .prod-ac-item {
+        padding: 0.5rem 0.65rem; font-size: 0.78rem; cursor: pointer;
+        border-bottom: 1px solid var(--border-light, #F1F5F9); color: var(--text-primary, #0F172A);
+        display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .prod-ac-item:last-child { border-bottom: none; }
+    .prod-ac-item.active, .prod-ac-item:hover { background: var(--ui-accent-tint, rgba(139,92,246,0.08)); color: var(--primary-dark, #7C3AED); }
+    .prod-ac-noresult {
+        padding: 0.55rem 0.65rem; font-size: 0.74rem; color: var(--text-muted, #94A3B8);
+    }
+
     .row-actions { display: flex; gap: 0.35rem; flex-wrap: wrap; align-items: center; }
-    .mono { font-family: 'Courier New', monospace; font-weight: 700; letter-spacing: 0.04em; }
+    .mono { font-family: 'Courier New', monospace; font-weight: 700; letter-spacing: 0.04em; white-space: nowrap; }
     .wh-cell { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--text-secondary, #64748B); font-size: 0.8rem; }
     .wh-cell i { color: var(--primary, #8B5CF6); font-size: 0.74rem; }
     .wh-cell.arrow { color: var(--text-muted, #94A3B8); font-size: 0.68rem; margin: 0 0.15rem; }
@@ -43,7 +74,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="ui-page">
+<div class="ui-page is-wide">
 
     <!-- سربرگ صفحه -->
     <header class="ui-topbar">
@@ -126,13 +157,20 @@
                         </select>
                     </div>
                     <div class="ui-field">
-                        <label class="ui-field-label">محصول</label>
-                        <select name="product" class="ui-select">
-                            <option value="">همه</option>
-                            {% for p in products %}
-                            <option value="{{ p.id }}"{% if f.product == p.id|stringformat:'s' %} selected{% endif %}>{{ p.name }}</option>
-                            {% endfor %}
-                        </select>
+                        <label class="ui-field-label" for="filter_product_name">محصول</label>
+                        <div class="prod-ac" id="filterProductAc">
+                            <input type="text"
+                                   id="filter_product_name"
+                                   class="ui-input prod-ac-input"
+                                   value="{{ selected_product_name }}"
+                                   placeholder="همه (تایپ نام محصول...)"
+                                   autocomplete="off">
+                            <input type="hidden" name="product" id="filter_product_id" value="{{ f.product|default:'' }}">
+                            <button type="button" class="prod-ac-clear" id="filterProductClear" title="پاک کردن محصول" aria-label="پاک کردن محصول"{% if not selected_product_name %} hidden{% endif %}>
+                                <i class="fas fa-xmark"></i>
+                            </button>
+                            <div class="prod-ac-drop" id="filterProductDrop" hidden></div>
+                        </div>
                     </div>
                     <div class="ui-field">
                         <label class="ui-field-label">ایجادکننده</label>
@@ -354,4 +392,181 @@
 
 {% block extra_js %}
 <script src="{% static 'js/jalali_date_group.js' %}"></script>
+<script>
+(function () {
+    'use strict';
+
+    var PRODUCTS = [
+        {% for p in products %}
+        { id: {{ p.id }}, name: "{{ p.name|escapejs }}" },
+        {% endfor %}
+    ];
+
+    var wrap = document.getElementById('filterProductAc');
+    var input = document.getElementById('filter_product_name');
+    var hidden = document.getElementById('filter_product_id');
+    var drop = document.getElementById('filterProductDrop');
+    var clearBtn = document.getElementById('filterProductClear');
+    if (!wrap || !input || !hidden || !drop) return;
+
+    var matches = [];
+    var active = -1;
+
+    function norm(s) {
+        return String(s || '').trim().toLowerCase()
+            .replace(/ي/g, 'ی')
+            .replace(/ك/g, 'ک');
+    }
+
+    function findProduct(pid) {
+        if (!pid) return null;
+        for (var i = 0; i < PRODUCTS.length; i++) {
+            if (String(PRODUCTS[i].id) === String(pid)) return PRODUCTS[i];
+        }
+        return null;
+    }
+
+    function acMatch(q) {
+        var nq = norm(q);
+        var out = [];
+        for (var i = 0; i < PRODUCTS.length && out.length < 30; i++) {
+            if (!nq || norm(PRODUCTS[i].name).indexOf(nq) !== -1) {
+                out.push(PRODUCTS[i]);
+            }
+        }
+        return out;
+    }
+
+    function syncClearBtn() {
+        if (clearBtn) clearBtn.hidden = !input.value;
+    }
+
+    function closeDrop() {
+        drop.hidden = true;
+        matches = [];
+        active = -1;
+    }
+
+    function markActive() {
+        var nodes = drop.children;
+        for (var i = 0; i < nodes.length; i++) {
+            var isAct = i === active;
+            nodes[i].classList.toggle('active', isAct);
+            if (isAct && nodes[i].scrollIntoView) {
+                nodes[i].scrollIntoView({ block: 'nearest' });
+            }
+        }
+    }
+
+    function pickProduct(p) {
+        input.value = p.name;
+        hidden.value = p.id;
+        syncClearBtn();
+        closeDrop();
+    }
+
+    function renderDrop(allowEmpty) {
+        var q = String(input.value || '').trim();
+        if (!q && !allowEmpty) { closeDrop(); return; }
+        matches = acMatch(q);
+        drop.innerHTML = '';
+        if (!matches.length) {
+            var none = document.createElement('div');
+            none.className = 'prod-ac-noresult';
+            none.textContent = 'محصولی با این نام یافت نشد';
+            drop.appendChild(none);
+            active = -1;
+            drop.hidden = false;
+            return;
+        }
+        matches.forEach(function (p, i) {
+            var el = document.createElement('div');
+            el.className = 'prod-ac-item' + (i === 0 ? ' active' : '');
+            el.textContent = p.name;
+            el.addEventListener(window.PointerEvent ? 'pointerdown' : 'mousedown', function (ev) {
+                ev.preventDefault();
+                pickProduct(p);
+            });
+            drop.appendChild(el);
+        });
+        active = 0;
+        drop.hidden = false;
+    }
+
+    if (hidden.value && !input.value) {
+        var initial = findProduct(hidden.value);
+        if (initial) input.value = initial.name;
+    }
+    syncClearBtn();
+
+    input.addEventListener('focus', function () {
+        if (drop.hidden) renderDrop(true);
+    });
+    input.addEventListener('input', function () {
+        if (hidden.value) {
+            var picked = findProduct(hidden.value);
+            if (!picked || picked.name !== input.value) {
+                hidden.value = '';
+            }
+        }
+        syncClearBtn();
+        renderDrop(true);
+    });
+    input.addEventListener('keydown', function (ev) {
+        if (ev.key === 'ArrowDown' && !drop.hidden && matches.length) {
+            active = (active + 1) % matches.length;
+            markActive();
+            ev.preventDefault();
+        } else if (ev.key === 'ArrowUp' && !drop.hidden && matches.length) {
+            active = (active - 1 + matches.length) % matches.length;
+            markActive();
+            ev.preventDefault();
+        } else if (ev.key === 'Enter') {
+            if (!drop.hidden && matches.length && active >= 0) {
+                pickProduct(matches[active]);
+                ev.preventDefault();
+            }
+        } else if (ev.key === 'Escape') {
+            closeDrop();
+        }
+    });
+
+    if (clearBtn) {
+        clearBtn.addEventListener('click', function () {
+            input.value = '';
+            hidden.value = '';
+            syncClearBtn();
+            closeDrop();
+            input.focus();
+        });
+    }
+
+    document.addEventListener('click', function (ev) {
+        if (!wrap.contains(ev.target)) closeDrop();
+    });
+
+    var form = wrap.closest('form');
+    if (form) {
+        form.addEventListener('submit', function () {
+            if (!hidden.value && input.value.trim()) {
+                var nq = norm(input.value);
+                var exact = null;
+                for (var i = 0; i < PRODUCTS.length; i++) {
+                    if (norm(PRODUCTS[i].name) === nq) { exact = PRODUCTS[i]; break; }
+                }
+                if (exact) {
+                    hidden.value = exact.id;
+                    input.value = exact.name;
+                } else {
+                    var found = acMatch(input.value);
+                    if (found.length === 1) {
+                        hidden.value = found[0].id;
+                        input.value = found[0].name;
+                    }
+                }
+            }
+        });
+    }
+})();
+</script>
 {% endblock %}

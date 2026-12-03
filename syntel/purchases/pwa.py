@@ -7,7 +7,7 @@ from django.shortcuts import render
 from django.templatetags.static import static
 from django.views.decorators.http import require_http_methods
 
-SW_CACHE_VERSION = "20261201v2"
+SW_CACHE_VERSION = "20261203v1"
 
 
 def _get_authenticated_cafe_code(request) -> str | None:
@@ -31,10 +31,10 @@ def _get_authenticated_cafe_code(request) -> str | None:
 @require_http_methods(["GET", "HEAD"])
 def manifest_view(request) -> JsonResponse:
     """Serve /manifest.webmanifest with application/manifest+json."""
-    icon_192 = static("pwa/icons/icon-192.png")
-    icon_512 = static("pwa/icons/icon-512.png")
-    maskable_192 = static("pwa/icons/icon-maskable-192.png")
-    maskable_512 = static("pwa/icons/icon-maskable-512.png")
+    icon_192 = static("pwa/icons/icon-192.png") + "?v=20261203"
+    icon_512 = static("pwa/icons/icon-512.png") + "?v=20261203"
+    maskable_192 = static("pwa/icons/icon-maskable-192.png") + "?v=20261203"
+    maskable_512 = static("pwa/icons/icon-maskable-512.png") + "?v=20261203"
 
     cafe_code = _get_authenticated_cafe_code(request)
     if cafe_code:
@@ -82,7 +82,7 @@ def manifest_view(request) -> JsonResponse:
         "display": "standalone",
         "display_override": ["standalone", "minimal-ui"],
         "orientation": "portrait-primary",
-        "theme_color": "#8B5CF6",
+        "theme_color": "#7C3AED",
         "background_color": "#F4F6FB",
         "start_url": "/?source=pwa",
         "scope": "/",
@@ -140,6 +140,7 @@ def service_worker_view(request) -> HttpResponse:
         static("fonts/vazir/Vazir-Regular.woff2"),
         static("fonts/vazir/Vazir-Bold.woff2"),
         static("fonts/vazir/Vazir-Medium.woff2"),
+        static("fonts/brand/PlusJakartaSans-ExtraBold.woff2"),
         static("css/dashboard_layout.css"),
         static("css/ui_system.css"),
         static("js/dashboard_layout.js"),

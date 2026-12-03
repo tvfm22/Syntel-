@@ -12,786 +12,1079 @@
 {% block extra_css %}
 <style>
     /* ==========================================================================
-       Product Management — Minimal Modern Design System (Cohesive with Reports & COGS)
+       Product Management — Architectural Catalog Workspace
+       Built with gemini-frontend-design discipline & Kuker design tokens
+       Strict 3-size body scale (13px / 15px / 22px) + exempt H1
        ========================================================================== */
-    .products-page {
-        max-width: 1280px;
+    .pl-workspace {
+        --pl-ink: #0F172A;
+        --pl-ink-2: #334155;
+        --pl-muted: #475569;
+        --pl-surface: #FFFFFF;
+        --pl-surface-subtle: #F8FAFC;
+        --pl-surface-hover: #F5F3FF;
+        --pl-line: #E2E8F0;
+        --pl-line-soft: #EEF2F6;
+        --pl-accent: #7C3AED;
+        --pl-accent-hover: #6D28D9;
+        --pl-accent-tint: rgba(124, 58, 237, 0.08);
+        --pl-ok: #047857;
+        --pl-ok-bg: #ECFDF5;
+        --pl-ok-line: #A7F3D0;
+        --pl-warn: #B45309;
+        --pl-warn-bg: #FFFBEB;
+        --pl-danger: #B91C1C;
+        --pl-danger-bg: #FEF2F2;
+        --pl-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+        /* Strict 3-size body scale (minimum 13px everywhere) */
+        --pl-fs-lg: 1.375rem;   /* 22px — KPI figures */
+        --pl-fs-body: 0.9375rem;/* 15px — Product names, prices, primary copy */
+        --pl-fs-sm: 0.8125rem;  /* 13px — Controls, headers, metadata, actions */
+
+        max-width: 1320px;
         margin: 0 auto;
-        padding-bottom: 3rem;
+        padding: 0.35rem 0 3.5rem;
         display: flex;
         flex-direction: column;
-        gap: 1.2rem;
+        gap: 1.5rem;
+        color: var(--pl-ink);
     }
 
-    /* ── 1. Clean Frameless Top Header ── */
-    .pl-topbar {
+    /* ── 1. Architectural Masthead ── */
+    .pl-masthead {
         display: flex;
         align-items: flex-end;
         justify-content: space-between;
         flex-wrap: wrap;
-        gap: 0.9rem;
-        padding: 0.25rem 0.1rem 0.1rem;
+        gap: 1rem 1.5rem;
+        padding-bottom: 1.25rem;
+        border-bottom: 1px solid var(--pl-line);
     }
 
-    .pl-heading {
+    .pl-masthead-copy {
         display: flex;
         flex-direction: column;
-        gap: 0.25rem;
+        gap: 0.35rem;
         min-width: 0;
     }
 
     .pl-title {
-        font-size: 1.35rem;
+        font-size: clamp(1.6rem, 2.2vw, 2rem);
         font-weight: 800;
-        color: var(--text-primary);
-        letter-spacing: -0.015em;
+        color: var(--pl-ink);
+        letter-spacing: -0.025em;
+        line-height: 1.25;
         margin: 0;
-        line-height: 1.3;
     }
 
     .pl-subtitle {
-        display: inline-flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 0.45rem;
-        font-size: 0.8rem;
-        color: var(--text-secondary);
+        margin: 0;
+        font-size: var(--pl-fs-body);
         font-weight: 500;
+        color: var(--pl-muted);
+        line-height: 1.55;
+        max-width: 62ch;
     }
 
-    .pl-subtitle-dot {
-        width: 4px;
-        height: 4px;
-        border-radius: 50%;
-        background: var(--border-strong);
-    }
-
-    .pl-topbar-actions {
+    .pl-masthead-actions {
         display: flex;
         align-items: center;
-        gap: 0.55rem;
+        gap: 1rem;
         flex-wrap: wrap;
     }
 
-    .pl-btn {
-        height: 36px;
-        padding: 0 0.95rem;
+    .pl-link-secondary {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        font-size: var(--pl-fs-sm);
+        font-weight: 700;
+        color: var(--pl-ink-2);
+        padding: 0.45rem 0.25rem;
+        text-decoration: none;
+        border-bottom: 1px solid transparent;
+        transition: color 180ms var(--pl-ease), border-color 180ms var(--pl-ease);
+    }
+    .pl-link-secondary:hover {
+        color: var(--pl-accent);
+        border-bottom-color: var(--pl-accent);
+    }
+
+    .pl-cta {
+        height: 40px;
+        padding: 0 1.2rem;
         border-radius: 10px;
-        font-family: 'Vazir', sans-serif;
-        font-size: 0.8rem;
-        font-weight: 600;
+        background: var(--pl-accent);
+        color: #FFFFFF;
+        font-family: inherit;
+        font-size: var(--pl-fs-sm);
+        font-weight: 700;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 0.42rem;
-        cursor: pointer;
+        gap: 0.5rem;
         text-decoration: none;
+        border: 1px solid var(--pl-accent);
+        cursor: pointer;
         white-space: nowrap;
-        border: 1px solid transparent;
-        transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+        transition: background-color 180ms var(--pl-ease), transform 180ms var(--pl-ease), box-shadow 180ms var(--pl-ease);
     }
-
-    .pl-btn-primary {
-        background: var(--primary);
-        color: #FFFFFF;
-        border-color: var(--primary);
-        font-weight: 700;
-    }
-    .pl-btn-primary:hover {
-        background: var(--primary-dark);
-        border-color: var(--primary-dark);
+    .pl-cta:hover {
+        background: var(--pl-accent-hover);
+        border-color: var(--pl-accent-hover);
         color: #FFFFFF;
         transform: translateY(-1px);
-        box-shadow: 0 4px 12px rgba(139, 92, 246, 0.22);
+        box-shadow: 0 6px 18px rgba(109, 40, 217, 0.22);
+    }
+    .pl-cta:focus-visible,
+    .pl-link-secondary:focus-visible,
+    .pl-ledger-item:focus-visible,
+    .pl-status-toggle:focus-visible,
+    .pl-action-link:focus-visible {
+        outline: 2px solid var(--pl-accent);
+        outline-offset: 2px;
     }
 
-    .pl-btn-ghost {
-        background: var(--bg-card);
-        color: var(--text-secondary);
-        border-color: var(--border-default);
-    }
-    .pl-btn-ghost:hover {
-        color: var(--text-primary);
-        border-color: var(--border-strong);
-        background: var(--gray-50);
-    }
-
-    .pl-btn-clear {
-        background: #FEF2F2;
-        color: #DC2626;
-        border-color: transparent;
-        font-size: 0.77rem;
-        padding: 0 0.78rem;
-    }
-    .pl-btn-clear:hover {
-        background: #FEE2E2;
-        color: #B91C1C;
-    }
-
-    /* ── 2. Unified Minimal Metrics Strip ── */
-    .pl-metrics-strip {
-        background: var(--bg-card);
-        border: 1px solid var(--border-default);
-        border-radius: 16px;
-        box-shadow: var(--shadow-sm);
+    /* ── 2. Editorial KPI Ledger (Frameless hairline-divided strip) ── */
+    .pl-ledger {
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
-        overflow: hidden;
+        border-bottom: 1px solid var(--pl-line);
+        padding-bottom: 1.25rem;
     }
 
-    .pl-metric-cell {
-        padding: 1.05rem 1.3rem;
+    .pl-ledger-item {
         display: flex;
         flex-direction: column;
         gap: 0.25rem;
-        border-left: 1px solid var(--border-light);
+        padding: 0.15rem 1.35rem;
+        border-left: 1px solid var(--pl-line);
+        text-decoration: none;
+        color: inherit;
         min-width: 0;
+        transition: background-color 180ms var(--pl-ease);
     }
-    .pl-metric-cell:last-child { border-left: none; }
+    .pl-ledger-item:first-child { padding-right: 0; }
+    .pl-ledger-item:last-child { border-left: none; padding-left: 0; }
 
-    .pl-metric-label {
-        font-size: 0.75rem;
+    .pl-ledger-label {
+        font-size: var(--pl-fs-sm);
         font-weight: 600;
-        color: var(--text-secondary);
+        color: var(--pl-muted);
     }
 
-    .pl-metric-val {
-        font-size: 1.4rem;
+    .pl-ledger-value {
+        display: flex;
+        align-items: baseline;
+        gap: 0.35rem;
+        font-size: var(--pl-fs-lg);
         font-weight: 800;
-        color: var(--text-primary);
+        color: var(--pl-ink);
         font-variant-numeric: tabular-nums;
         line-height: 1.25;
-        letter-spacing: -0.01em;
+        letter-spacing: -0.02em;
     }
-    .pl-metric-val.is-green  { color: #047857; }
-    .pl-metric-val.is-accent { color: var(--primary-dark); }
-    .pl-metric-val.is-warn   { color: #B45309; }
+    .pl-ledger-value.is-ok { color: var(--pl-ok); }
+    .pl-ledger-value.is-accent { color: var(--pl-accent); }
+    .pl-ledger-value.is-warn { color: var(--pl-warn); }
 
-    .pl-metric-unit {
-        font-size: 0.76rem;
+    .pl-ledger-unit {
+        font-size: var(--pl-fs-sm);
         font-weight: 600;
-        color: var(--text-muted);
-        margin-right: 0.25rem;
+        color: var(--pl-muted);
     }
 
-    .pl-metric-hint {
-        font-size: 0.72rem;
-        color: var(--text-muted);
+    .pl-ledger-note {
+        font-size: var(--pl-fs-sm);
         font-weight: 500;
+        color: var(--pl-muted);
     }
 
-    /* ── 3. Unified Filter & Control Card ── */
-    .pl-controls-card {
-        background: var(--bg-card);
-        border: 1px solid var(--border-default);
-        border-radius: 16px;
-        box-shadow: var(--shadow-sm);
+    /* ── 3. Unified Single-Surface Catalog Sheet ── */
+    .pl-sheet {
+        background: var(--pl-surface);
+        border: 1px solid var(--pl-line);
+        border-radius: 14px;
         overflow: hidden;
     }
 
-    .pl-controls-main {
+    /* Integrated Toolbar */
+    .pl-toolbar {
         display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 0.6rem;
-        padding: 0.8rem 1.05rem;
+        flex-direction: column;
+        border-bottom: 1px solid var(--pl-line);
     }
 
-    .pl-controls-sub {
+    .pl-toolbar-primary {
         display: flex;
         align-items: center;
         justify-content: space-between;
         flex-wrap: wrap;
-        gap: 0.6rem;
-        padding: 0.65rem 1.05rem;
-        border-top: 1px solid var(--border-light);
-        background: var(--gray-50);
+        gap: 0.75rem 1rem;
+        padding: 1rem 1.25rem;
     }
 
-    .pl-sub-group {
+    .pl-search-group {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        flex: 1 1 300px;
+        max-width: 440px;
+        min-width: 0;
+    }
+
+    .pl-search-field {
+        position: relative;
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .pl-search-field > i {
+        position: absolute;
+        right: 0.85rem;
+        top: 50%;
+        transform: translateY(-50%);
+        color: var(--pl-muted);
+        font-size: var(--pl-fs-sm);
+        pointer-events: none;
+    }
+
+    .pl-search-input {
+        width: 100%;
+        height: 38px;
+        padding: 0 2.35rem 0 0.9rem;
+        border: 1px solid var(--pl-line);
+        border-radius: 9px;
+        background: var(--pl-surface-subtle);
+        font-family: inherit;
+        font-size: var(--pl-fs-sm);
+        font-weight: 500;
+        color: var(--pl-ink);
+        transition: background-color 160ms var(--pl-ease), border-color 160ms var(--pl-ease), box-shadow 160ms var(--pl-ease);
+    }
+    .pl-search-input::placeholder { color: var(--pl-muted); }
+    .pl-search-input:focus {
+        outline: none;
+        background: var(--pl-surface);
+        border-color: var(--pl-accent);
+        box-shadow: 0 0 0 3px var(--pl-accent-tint);
+    }
+
+    .pl-toolbar-right {
         display: flex;
         align-items: center;
         flex-wrap: wrap;
-        gap: 0.55rem;
+        gap: 0.75rem;
     }
 
-    .pl-search {
-        position: relative;
-        flex: 1 1 240px;
-        min-width: 210px;
-        max-width: 340px;
+    /* Connected Segmented Control for Status */
+    .pl-segmented {
+        display: inline-flex;
+        align-items: center;
+        background: var(--pl-surface-subtle);
+        border: 1px solid var(--pl-line);
+        border-radius: 9px;
+        padding: 3px;
+        gap: 2px;
     }
-    .pl-search > i {
+
+    .pl-seg-option {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        cursor: pointer;
+        margin: 0;
+    }
+    .pl-seg-option input {
         position: absolute;
-        right: 0.8rem;
-        top: 50%;
-        transform: translateY(-50%);
-        color: var(--text-muted);
-        font-size: 0.78rem;
+        opacity: 0;
+        width: 1px;
+        height: 1px;
         pointer-events: none;
     }
-    .pl-search input {
-        width: 100%;
-        height: 36px;
-        padding: 0 2.15rem 0 0.85rem;
-        border: 1px solid var(--border-default);
-        border-radius: 10px;
-        background: var(--gray-50);
-        font-family: 'Vazir', sans-serif;
-        font-size: 0.8rem;
-        color: var(--text-primary);
-        transition: all 0.15s ease;
+    .pl-seg-option span {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 30px;
+        padding: 0 0.85rem;
+        border-radius: 6px;
+        font-size: var(--pl-fs-sm);
+        font-weight: 600;
+        color: var(--pl-muted);
+        white-space: nowrap;
+        transition: background-color 160ms var(--pl-ease), color 160ms var(--pl-ease), box-shadow 160ms var(--pl-ease);
     }
-    .pl-search input:focus {
-        outline: none;
-        background: var(--bg-card);
-        border-color: var(--primary);
-        box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.12);
+    .pl-seg-option input:checked + span {
+        background: var(--pl-surface);
+        color: var(--pl-ink);
+        font-weight: 700;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+    .pl-seg-option input:focus-visible + span {
+        outline: 2px solid var(--pl-accent);
+        outline-offset: 1px;
     }
 
-    .p-select {
+    /* Secondary Filter Row (Desktop inline, Mobile Bottom Sheet via .ui-filter-sheet) */
+    .pl-filter-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.65rem 0.75rem;
+        padding: 0.75rem 1.25rem;
+        background: var(--pl-surface-subtle);
+        border-top: 1px solid var(--pl-line-soft);
+    }
+
+    .pl-filter-selects {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+        flex: 1 1 auto;
+    }
+
+    .pl-select {
         height: 36px;
-        padding: 0 0.8rem 0 1.95rem;
-        border-radius: 10px;
-        border: 1px solid var(--border-default);
-        background-color: var(--bg-card);
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+        padding: 0 0.85rem 0 2rem;
+        border-radius: 8px;
+        border: 1px solid var(--pl-line);
+        background-color: var(--pl-surface);
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
         background-repeat: no-repeat;
-        background-position: left 0.6rem center;
+        background-position: left 0.65rem center;
         background-size: 12px 12px;
         -webkit-appearance: none;
         appearance: none;
-        color: var(--text-primary);
-        font-family: 'Vazir', sans-serif;
-        font-size: 0.79rem;
+        color: var(--pl-ink-2);
+        font-family: inherit;
+        font-size: var(--pl-fs-sm);
         font-weight: 600;
         cursor: pointer;
         max-width: 215px;
         text-overflow: ellipsis;
-        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        transition: border-color 160ms var(--pl-ease), box-shadow 160ms var(--pl-ease), color 160ms var(--pl-ease);
     }
-    .p-select:focus {
+    .pl-select:hover { border-color: #CBD5E1; color: var(--pl-ink); }
+    .pl-select:focus {
         outline: none;
-        border-color: var(--primary);
-        box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.12);
+        border-color: var(--pl-accent);
+        box-shadow: 0 0 0 3px var(--pl-accent-tint);
     }
-    .p-select.is-sub {
-        height: 34px;
-        font-size: 0.77rem;
-        color: var(--text-secondary);
-        max-width: 195px;
+    .pl-select.is-filtered {
+        border-color: var(--pl-accent);
+        color: var(--pl-accent);
+        background-color: #FAF5FF;
     }
 
-    .pl-count-label {
-        font-size: 0.76rem;
-        font-weight: 600;
-        color: var(--text-muted);
+    .pl-filter-meta {
+        display: flex;
+        align-items: center;
+        gap: 0.85rem;
         white-space: nowrap;
+    }
+
+    .pl-result-count {
+        font-size: var(--pl-fs-sm);
+        font-weight: 600;
+        color: var(--pl-muted);
         font-variant-numeric: tabular-nums;
     }
-    .pl-count-label strong { color: var(--text-primary); }
-
-    /* ── 4. Clean Minimal Product Table Card ── */
-    .pl-table-card {
-        background: var(--bg-card);
-        border: 1px solid var(--border-default);
-        border-radius: 16px;
-        box-shadow: var(--shadow-sm);
-        overflow: hidden;
+    .pl-result-count strong {
+        color: var(--pl-ink);
+        font-weight: 800;
     }
 
-    .table-scroll { overflow-x: auto; }
+    .pl-clear-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        font-size: var(--pl-fs-sm);
+        font-weight: 700;
+        color: var(--pl-danger);
+        text-decoration: none;
+        padding: 0.25rem 0.45rem;
+        border-radius: 6px;
+        transition: background-color 160ms var(--pl-ease);
+    }
+    .pl-clear-link:hover { background: var(--pl-danger-bg); }
+
+    .pl-mobile-filter-trigger {
+        display: none;
+        height: 38px;
+        padding: 0 0.9rem;
+        border-radius: 9px;
+        border: 1px solid var(--pl-line);
+        background: var(--pl-surface);
+        color: var(--pl-ink);
+        font-family: inherit;
+        font-size: var(--pl-fs-sm);
+        font-weight: 700;
+        align-items: center;
+        gap: 0.45rem;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: border-color 160ms var(--pl-ease), background-color 160ms var(--pl-ease);
+    }
+    .pl-mobile-filter-trigger:hover { background: var(--pl-surface-subtle); }
+
+    @media (min-width: 768px) {
+        .pl-sheet .ui-filter-sheet-foot { display: none; }
+    }
+
+    /* ── 4. Desktop Data Table (Zero decorative chip clutter) ── */
+    .pl-table-scroll {
+        overflow-x: auto;
+    }
 
     .pl-table {
         width: 100%;
         border-collapse: collapse;
-        font-size: 0.835rem;
+        font-size: var(--pl-fs-sm);
     }
 
     .pl-table thead th {
         text-align: right;
-        padding: 0.72rem 1.1rem;
-        font-size: 0.73rem;
+        padding: 0.85rem 1.25rem;
+        font-size: var(--pl-fs-sm);
         font-weight: 700;
-        color: var(--text-muted);
-        background: var(--gray-50);
-        border-bottom: 1px solid var(--border-light);
+        color: var(--pl-muted);
+        background: var(--pl-surface);
+        border-bottom: 1px solid var(--pl-line);
         white-space: nowrap;
     }
 
     .pl-table tbody td {
-        padding: 0.85rem 1.1rem;
-        border-bottom: 1px solid var(--border-light);
-        vertical-align: middle;
-        color: var(--text-primary);
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid var(--pl-line-soft);
+        vertical-align: top;
+        color: var(--pl-ink);
     }
 
     .pl-table tbody tr:last-child td { border-bottom: none; }
-    .pl-table tbody tr { transition: background 0.14s ease; }
-    .pl-table tbody tr:hover { background: #FAF9FF; }
 
-    /* سلول محصول */
-    .p-name-row {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 0.4rem;
+    .pl-table tbody tr {
+        transition: background-color 150ms var(--pl-ease);
     }
-    .p-name {
-        font-size: 0.88rem;
-        font-weight: 700;
-        color: var(--text-primary);
-        line-height: 1.35;
+    .pl-table tbody tr:hover {
+        background: var(--pl-surface-hover);
     }
-    .p-meta-row {
+
+    /* Product Identity Cell */
+    .pl-prod-head {
         display: flex;
-        align-items: center;
+        align-items: baseline;
         flex-wrap: wrap;
         gap: 0.35rem;
-        margin-top: 0.25rem;
     }
-    .p-sub {
-        font-size: 0.73rem;
-        color: var(--text-muted);
-        margin-top: 0.18rem;
+    .pl-prod-name {
+        font-size: var(--pl-fs-body);
+        font-weight: 700;
+        color: var(--pl-ink);
+        line-height: 1.4;
     }
-
-    .p-incomplete {
+    .pl-prod-unit {
+        font-size: var(--pl-fs-sm);
+        font-weight: 500;
+        color: var(--pl-muted);
+    }
+    .pl-prod-meta {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+        margin-top: 0.2rem;
+        font-size: var(--pl-fs-sm);
+        color: var(--pl-muted);
+        font-weight: 500;
+    }
+    .pl-flag-warn {
+        color: var(--pl-warn);
+        font-weight: 700;
         display: inline-flex;
         align-items: center;
         gap: 0.25rem;
-        background: #FFFBEB;
-        color: #B45309;
-        padding: 0.1rem 0.5rem;
-        border-radius: 6px;
-        font-size: 0.7rem;
-        font-weight: 700;
+    }
+    .pl-prod-desc {
+        margin-top: 0.2rem;
+        font-size: var(--pl-fs-sm);
+        color: var(--pl-muted);
+        max-width: 34ch;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
-    /* چیپ‌های متنی آرام */
-    .p-chip {
-        display: inline-flex;
-        align-items: center;
-        background: var(--gray-100);
-        color: var(--gray-700);
-        padding: 0.16rem 0.52rem;
-        border-radius: 7px;
-        font-size: 0.73rem;
+    /* Departments Cell — Clean Typographic List */
+    .pl-depts {
+        font-size: var(--pl-fs-sm);
         font-weight: 600;
-        white-space: nowrap;
+        color: var(--pl-ink-2);
+        line-height: 1.55;
+        max-width: 24ch;
     }
-    .p-chip-accent {
-        display: inline-flex;
-        align-items: center;
-        background: rgba(139, 92, 246, 0.08);
-        color: var(--primary-dark);
-        padding: 0.16rem 0.52rem;
-        border-radius: 7px;
-        font-size: 0.73rem;
-        font-weight: 600;
-        white-space: nowrap;
-    }
-    .p-chip-muted {
-        display: inline-flex;
-        align-items: center;
-        background: var(--gray-50);
-        color: var(--text-muted);
-        border: 1px dashed var(--border-strong);
-        padding: 0.14rem 0.5rem;
-        border-radius: 7px;
-        font-size: 0.72rem;
+    .pl-depts.is-muted {
+        color: var(--pl-muted);
         font-weight: 500;
-        white-space: nowrap;
     }
-    .p-chip-rd {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.28rem;
-        background: #FFFBEB;
-        color: #B45309;
-        border: 1px dashed #F59E0B;
-        padding: 0.14rem 0.52rem;
-        border-radius: 7px;
-        font-size: 0.72rem;
-        font-weight: 700;
-        white-space: nowrap;
-    }
-    .muted-dash { color: var(--text-muted); font-size: 0.82rem; }
 
-    /* قیمت و موجودی */
-    .p-price {
-        font-variant-numeric: tabular-nums;
+    /* Price Cell */
+    .pl-price {
+        font-size: var(--pl-fs-body);
         font-weight: 800;
-        font-size: 0.88rem;
-        color: #047857;
+        color: var(--pl-ink);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        line-height: 1.35;
+    }
+    .pl-price-currency {
+        font-size: var(--pl-fs-sm);
+        font-weight: 600;
+        color: var(--pl-muted);
+        margin-right: 0.25rem;
+    }
+    .pl-cell-sub {
+        font-size: var(--pl-fs-sm);
+        font-weight: 500;
+        color: var(--pl-muted);
+        margin-top: 0.15rem;
         white-space: nowrap;
     }
-    .p-price-unit {
-        font-weight: 600;
-        font-size: 0.72rem;
-        color: var(--text-muted);
-        margin-right: 0.2rem;
+    .pl-unpriced {
+        font-size: var(--pl-fs-sm);
+        font-weight: 500;
+        color: var(--pl-muted);
     }
-    .p-num {
-        font-variant-numeric: tabular-nums;
-        color: var(--text-primary);
-        font-weight: 700;
-    }
-    .p-stock-cell {
+
+    /* Stock & Warehouse Cell */
+    .pl-stock-stack {
         display: flex;
         flex-direction: column;
-        gap: 0.12rem;
-        font-size: 0.78rem;
-        color: var(--text-secondary);
+        gap: 0.18rem;
+        font-size: var(--pl-fs-sm);
+        color: var(--pl-ink-2);
         white-space: nowrap;
     }
+    .pl-num {
+        font-variant-numeric: tabular-nums;
+        font-weight: 700;
+        color: var(--pl-ink);
+    }
+    .pl-warehouse-line {
+        color: var(--pl-accent);
+        font-weight: 600;
+    }
 
-    /* مصرف در رسپی */
-    .p-recipe {
+    /* Semantic Recipe Status Cell (Clean dot + text, zero heavy badge clutter) */
+    .pl-semantic {
         display: inline-flex;
         align-items: center;
-        gap: 0.3rem;
-        padding: 0.18rem 0.58rem;
-        border-radius: 999px;
-        font-size: 0.72rem;
+        gap: 0.45rem;
+        font-size: var(--pl-fs-sm);
         font-weight: 700;
         white-space: nowrap;
     }
-    .p-recipe.is-used    { background: #ECFDF5; color: #047857; }
-    .p-recipe.is-idle    { background: var(--gray-100); color: var(--text-secondary); }
-    .p-recipe.is-blocked { background: #FEF2F2; color: #B91C1C; }
-    .p-recipe.is-na      { background: var(--gray-100); color: var(--text-muted); font-weight: 600; }
+    .pl-semantic-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        flex-shrink: 0;
+    }
+    .pl-semantic.is-used { color: var(--pl-ok); }
+    .pl-semantic.is-used .pl-semantic-dot { background: #10B981; }
+    .pl-semantic.is-blocked { color: var(--pl-danger); }
+    .pl-semantic.is-blocked .pl-semantic-dot { background: #EF4444; }
+    .pl-semantic.is-free { color: var(--pl-muted); font-weight: 600; }
+    .pl-semantic.is-free .pl-semantic-dot { background: #94A3B8; }
 
-    /* وضعیت فعال/غیرفعال */
-    .p-status-btn {
+    /* Interactive Active Status Toggle */
+    .pl-status-toggle {
         display: inline-flex;
         align-items: center;
-        gap: 0.38rem;
-        font-family: 'Vazir', sans-serif;
-        font-size: 0.75rem;
-        font-weight: 700;
-        padding: 0.22rem 0.62rem;
+        gap: 0.45rem;
+        height: 30px;
+        padding: 0 0.75rem;
         border-radius: 999px;
-        border: 1px solid transparent;
-        background: transparent;
+        font-family: inherit;
+        font-size: var(--pl-fs-sm);
+        font-weight: 700;
         cursor: pointer;
         white-space: nowrap;
-        transition: all 0.15s ease;
+        border: 1px solid transparent;
+        transition: background-color 160ms var(--pl-ease), border-color 160ms var(--pl-ease), color 160ms var(--pl-ease);
     }
-    .p-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
-    .p-status-btn.is-active {
-        color: #047857;
-        background: #ECFDF5;
-        border-color: #D1FAE5;
+    .pl-status-toggle.is-active {
+        background: var(--pl-ok-bg);
+        color: var(--pl-ok);
+        border-color: var(--pl-ok-line);
     }
-    .p-status-btn.is-active .p-dot { background: #10B981; }
-    .p-status-btn.is-active:hover { background: #D1FAE5; }
-    .p-status-btn.is-off {
-        color: var(--text-secondary);
-        background: var(--gray-100);
-        border-color: var(--border-default);
+    .pl-status-toggle.is-active:hover {
+        background: #D1FAE5;
     }
-    .p-status-btn.is-off .p-dot { background: var(--text-muted); }
-    .p-status-btn.is-off:hover { background: var(--gray-200); color: var(--text-primary); }
+    .pl-status-toggle.is-off {
+        background: var(--pl-surface-subtle);
+        color: var(--pl-muted);
+        border-color: var(--pl-line);
+    }
+    .pl-status-toggle.is-off:hover {
+        background: #E2E8F0;
+        color: var(--pl-ink);
+    }
+    .pl-status-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        flex-shrink: 0;
+    }
+    .pl-status-toggle.is-active .pl-status-dot { background: #10B981; }
+    .pl-status-toggle.is-off .pl-status-dot { background: #94A3B8; }
 
-    /* اکشن‌ها (آرام در حالت عادی، برجسته در هاور) */
-    .p-actions { display: inline-flex; align-items: center; gap: 0.3rem; }
-
-    .act-chip {
+    /* Row Actions */
+    .pl-actions {
         display: inline-flex;
         align-items: center;
-        gap: 0.32rem;
-        height: 30px;
+        gap: 0.25rem;
+    }
+
+    .pl-action-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        height: 32px;
         padding: 0 0.65rem;
         border-radius: 8px;
-        border: 1px solid transparent;
-        background: transparent;
-        color: var(--text-secondary);
-        font-size: 0.75rem;
+        font-size: var(--pl-fs-sm);
         font-weight: 600;
+        color: var(--pl-muted);
         text-decoration: none;
         white-space: nowrap;
-        transition: all 0.15s ease;
+        transition: background-color 160ms var(--pl-ease), color 160ms var(--pl-ease);
     }
-    .act-chip i { font-size: 0.74rem; }
-    .pl-table tbody tr:hover .act-edit,
-    .act-edit:hover {
-        background: rgba(139, 92, 246, 0.10);
-        color: var(--primary-dark);
+    .pl-table tbody tr:hover .pl-action-edit,
+    .pl-action-edit:hover {
+        background: var(--pl-accent-tint);
+        color: var(--pl-accent);
     }
-    .act-del:hover {
-        background: #FEF2F2;
-        color: #DC2626;
+    .pl-action-del:hover {
+        background: var(--pl-danger-bg);
+        color: var(--pl-danger);
     }
 
-    /* حالت خالی */
+    /* Empty State */
     .pl-empty {
         text-align: center;
-        padding: 3.25rem 1.5rem;
-        color: var(--text-muted);
-    }
-    .pl-empty i {
-        font-size: 1.9rem;
-        opacity: 0.38;
-        margin-bottom: 0.65rem;
-        display: block;
+        padding: 4rem 1.5rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.5rem;
     }
     .pl-empty-title {
-        font-size: 0.94rem;
-        font-weight: 700;
-        color: var(--text-primary);
-        margin-bottom: 0.25rem;
+        font-size: var(--pl-fs-body);
+        font-weight: 800;
+        color: var(--pl-ink);
+        margin: 0;
     }
     .pl-empty-sub {
-        font-size: 0.8rem;
-        color: var(--text-muted);
-        margin-bottom: 1.1rem;
+        font-size: var(--pl-fs-sm);
+        color: var(--pl-muted);
+        margin: 0 0 0.75rem;
+        max-width: 44ch;
     }
 
-    /* ── Responsive ── */
+    /* ── 5. Mobile Catalog Cards (Clean typographic list, zero nested cages) ── */
+    .pl-mobile-list {
+        display: none;
+    }
+
+    .pl-mitem {
+        padding: 1.05rem 1rem;
+        border-bottom: 1px solid var(--pl-line-soft);
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        background: var(--pl-surface);
+    }
+    .pl-mitem:last-child { border-bottom: none; }
+
+    .pl-mitem-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.75rem;
+    }
+
+    .pl-mitem-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.65rem 1rem;
+        padding-top: 0.5rem;
+        border-top: 1px solid var(--pl-line-soft);
+    }
+
+    .pl-mitem-kv {
+        display: flex;
+        flex-direction: column;
+        gap: 0.15rem;
+        min-width: 0;
+    }
+
+    .pl-mitem-k {
+        font-size: var(--pl-fs-sm);
+        font-weight: 600;
+        color: var(--pl-muted);
+    }
+
+    .pl-mitem-v {
+        font-size: var(--pl-fs-sm);
+        font-weight: 700;
+        color: var(--pl-ink);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .pl-mitem-foot {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 0.5rem;
+        padding-top: 0.35rem;
+    }
+
+    /* ── 6. Responsive Breakpoints ── */
     @media (max-width: 1024px) {
-        .pl-metrics-strip { grid-template-columns: repeat(2, 1fr); }
-        .pl-metric-cell { border-bottom: 1px solid var(--border-light); }
-        .pl-metric-cell:nth-child(even) { border-left: none; }
-        .pl-metric-cell:nth-last-child(-n+2) { border-bottom: none; }
+        .pl-ledger {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 1rem 0;
+        }
+        .pl-ledger-item {
+            padding: 0.15rem 1rem;
+        }
+        .pl-ledger-item:nth-child(odd) { padding-right: 0; }
+        .pl-ledger-item:nth-child(even) {
+            border-left: none;
+            padding-left: 0;
+        }
     }
 
     @media (max-width: 767px) {
-        .pl-metrics-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        .pl-metric-cell {
-            border-left: 1px solid var(--border-light);
-            border-bottom: 1px solid var(--border-light);
-            padding: 0.75rem 0.85rem;
+        .pl-workspace {
+            gap: 1.15rem;
+            padding-top: 0;
         }
-        .pl-metric-cell:nth-child(even) { border-left: none; }
-        .pl-metric-cell:nth-last-child(-n+2) { border-bottom: none; }
-        .pl-metric-val { font-size: 1.15rem; }
-        .pl-search { max-width: none; flex: 1 1 0; }
-        .pl-controls-main > .p-select,
-        .pl-controls-sub { display: none; }
-        .pl-mobile-filter-btn { display: inline-flex; }
+        .pl-masthead {
+            padding-bottom: 1rem;
+            gap: 0.75rem;
+        }
+        .pl-masthead-actions {
+            width: 100%;
+            justify-content: space-between;
+        }
+        .pl-ledger {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            padding-bottom: 1rem;
+        }
+        .pl-ledger-item {
+            padding: 0.25rem 0.75rem;
+        }
+        .pl-toolbar-primary {
+            padding: 0.85rem 1rem;
+            gap: 0.65rem;
+        }
+        .pl-search-group {
+            max-width: none;
+            flex: 1 1 100%;
+        }
+        .pl-toolbar-right {
+            width: 100%;
+            justify-content: space-between;
+        }
+        .pl-mobile-filter-trigger {
+            display: inline-flex;
+        }
+        .pl-filter-row {
+            flex-direction: column;
+            align-items: stretch;
+            background: transparent;
+            border-top: none;
+            padding: 0;
+        }
+        .pl-filter-selects {
+            flex-direction: column;
+            align-items: stretch;
+        }
+        .pl-select {
+            max-width: none;
+            width: 100%;
+            height: 42px;
+        }
+        .pl-filter-meta {
+            justify-content: space-between;
+            padding-top: 0.35rem;
+        }
+        .pl-table-scroll { display: none; }
+        .pl-mobile-list { display: block; }
     }
-    @media (min-width: 768px) {
-        .pl-mobile-filter-btn { display: none; }
+
+    @media (prefers-reduced-motion: reduce) {
+        .pl-workspace *,
+        .pl-workspace *::before,
+        .pl-workspace *::after {
+            transition-duration: 0.01ms !important;
+            animation-duration: 0.01ms !important;
+            transform: none !important;
+        }
     }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="products-page">
+<div class="pl-workspace">
 
-    <!-- 1. هدر مینیمال بدون کادر اضافه -->
-    <header class="pl-topbar">
-        <div class="pl-heading">
+    <!-- 1. Architectural Masthead -->
+    <header class="pl-masthead">
+        <div class="pl-masthead-copy">
             <h1 class="pl-title">مدیریت محصولات</h1>
-            <div class="pl-subtitle">
-                <span>کالاهای کافه، قیمت واحد پایه و وضعیت حضور در رسپی و سفارش‌گذاری</span>
-                {% if search or selected_category or selected_department or selected_status or selected_pricing or selected_recipe %}
-                <span class="pl-subtitle-dot"></span>
-                <span style="color:var(--primary-dark); font-weight:700;">فیلتر فعال</span>
-                {% endif %}
-            </div>
+            <p class="pl-subtitle">فهرست کالاهای کافه، قیمت پایه واحد، تنظیمات انبار و وضعیت حضور در رسپی و سفارش‌گذاری</p>
         </div>
-        <div class="pl-topbar-actions">
-            <a href="{% url 'category_list' cafe_code=cafe_code %}" class="pl-btn pl-btn-ghost"
+        <div class="pl-masthead-actions">
+            <a href="{% url 'category_list' cafe_code=cafe_code %}" class="pl-link-secondary"
                title="تعریف و مدیریت دسته‌بندی محصولات">
-                <i class="fas fa-layer-group"></i>
+                <i class="fas fa-layer-group" aria-hidden="true"></i>
                 <span>دسته‌بندی‌ها</span>
             </a>
-            <a href="{% url 'product_create' cafe_code=cafe_code %}" class="pl-btn pl-btn-primary">
-                <i class="fas fa-plus"></i>
+            <a href="{% url 'product_create' cafe_code=cafe_code %}" class="pl-cta">
+                <i class="fas fa-plus" aria-hidden="true"></i>
                 <span>محصول جدید</span>
             </a>
         </div>
     </header>
 
-    <!-- 2. نوار خلاصه آمار یکپارچه -->
-    <section class="pl-metrics-strip" aria-label="خلاصه آمار محصولات">
-        <div class="pl-metric-cell">
-            <span class="pl-metric-label">کل محصولات نمایشی</span>
-            <div class="pl-metric-val">{{ product_stats.total|number_format }}<span class="pl-metric-unit">قلم</span></div>
-            <span class="pl-metric-hint">بر اساس فیلترهای فعلی</span>
+    <!-- 2. Editorial KPI Ledger -->
+    <section class="pl-ledger" aria-label="خلاصه آمار محصولات">
+        <div class="pl-ledger-item">
+            <span class="pl-ledger-label">کل محصولات نمایشی</span>
+            <div class="pl-ledger-value">
+                <span>{{ product_stats.total|number_format }}</span>
+                <span class="pl-ledger-unit">قلم</span>
+            </div>
+            <span class="pl-ledger-note">بر اساس فیلترهای فعال</span>
         </div>
-        <div class="pl-metric-cell">
-            <span class="pl-metric-label">فعال در سفارش‌گذاری</span>
-            <div class="pl-metric-val is-green">{{ product_stats.active|number_format }}<span class="pl-metric-unit">قلم</span></div>
-            <span class="pl-metric-hint">قابل درخواست توسط بخش‌ها</span>
+
+        <div class="pl-ledger-item">
+            <span class="pl-ledger-label">فعال در سفارش‌گذاری</span>
+            <div class="pl-ledger-value is-ok">
+                <span>{{ product_stats.active|number_format }}</span>
+                <span class="pl-ledger-unit">قلم</span>
+            </div>
+            <span class="pl-ledger-note">قابل درخواست توسط بخش‌ها</span>
         </div>
-        <div class="pl-metric-cell">
-            <span class="pl-metric-label">دارای قیمت واحد</span>
-            <div class="pl-metric-val is-accent">{{ product_stats.priced|number_format }}<span class="pl-metric-unit">قلم</span></div>
-            <span class="pl-metric-hint">قیمت پایه ثبت‌شده</span>
+
+        <div class="pl-ledger-item">
+            <span class="pl-ledger-label">دارای قیمت واحد</span>
+            <div class="pl-ledger-value is-accent">
+                <span>{{ product_stats.priced|number_format }}</span>
+                <span class="pl-ledger-unit">قلم</span>
+            </div>
+            <span class="pl-ledger-note">قیمت پایه ثبت‌شده</span>
         </div>
-        <div class="pl-metric-cell">
-            <span class="pl-metric-label">مصرف‌شده در رسپی</span>
-            <div class="pl-metric-val {% if product_stats.missing_recipe %}is-warn{% endif %}">{{ product_stats.in_recipe|number_format }}<span class="pl-metric-unit">قلم</span></div>
-            <span class="pl-metric-hint">
+
+        <div class="pl-ledger-item">
+            <span class="pl-ledger-label">مصرف‌شده در رسپی</span>
+            <div class="pl-ledger-value {% if product_stats.missing_recipe %}is-warn{% endif %}">
+                <span>{{ product_stats.in_recipe|number_format }}</span>
+                <span class="pl-ledger-unit">قلم</span>
+            </div>
+            <span class="pl-ledger-note">
                 {% if product_stats.missing_recipe %}{{ product_stats.missing_recipe|number_format }} کالای غذایی بدون رسپی{% else %}همه کالاهای غذایی در رسپی هستند{% endif %}
             </span>
         </div>
     </section>
 
-    <!-- 3. نوار فیلتر یکپارچه و دوطبقه -->
-    <form method="GET" id="productFilterForm" class="pl-controls-card">
-        <div class="pl-controls-main">
-            <div class="pl-search">
-                <i class="fas fa-search"></i>
-                <input type="text" name="search" value="{{ search }}"
-                       placeholder="جستجوی نام محصول..." aria-label="جستجو">
-            </div>
-
-            <select name="category" class="p-select js-auto-submit" aria-label="فیلتر دسته‌بندی">
-                <option value="">همه دسته‌بندی‌ها</option>
-                {% for category in categories %}
-                <option value="{{ category.id }}" {% if category.id|stringformat:"s" == selected_category %}selected{% endif %}>
-                    {{ category.name }}
-                </option>
-                {% endfor %}
-            </select>
-
-            <select name="department" class="p-select js-auto-submit" aria-label="فیلتر بخش درخواست">
-                <option value="">همه بخش‌های درخواست</option>
-                <option value="general" {% if selected_department == 'general' %}selected{% endif %}>عمومی کل (همه بخش‌ها)</option>
-                <option value="general_kitchen_bar" {% if selected_department == 'general_kitchen_bar' %}selected{% endif %}>عمومی آشپزخانه و بار</option>
-                <option value="general_other" {% if selected_department == 'general_other' %}selected{% endif %}>عمومی سایر بخش‌ها</option>
-                <option value="none" {% if selected_department == 'none' %}selected{% endif %}>بدون بخش</option>
-                {% for dep in departments_qs %}
-                <option value="{{ dep.id }}" {% if dep.id|stringformat:"s" == selected_department %}selected{% endif %}>
-                    {{ dep.name }}
-                </option>
-                {% endfor %}
-            </select>
-
-            <button type="submit" class="pl-btn pl-btn-primary">
-                <i class="fas fa-search"></i>
-                <span>جستجو</span>
-            </button>
-
-            <button type="button" class="pl-btn pl-btn-ghost pl-mobile-filter-btn" data-sheet-open="#productFilterSheet">
-                <i class="fas fa-sliders"></i>
-                <span>فیلترها</span>
-            </button>
-
-            {% if search or selected_category or selected_department or selected_status or selected_pricing or selected_recipe %}
-            <a href="{% url 'product_list' cafe_code=cafe_code %}" class="pl-btn pl-btn-clear" title="حذف همه فیلترها">
-                <i class="fas fa-xmark"></i>
-                <span>پاک‌کردن</span>
-            </a>
-            {% endif %}
-        </div>
-
-        <div class="ui-filter-sheet" id="productFilterSheet" aria-label="فیلترهای محصولات">
-            <div class="ui-filter-sheet-handle"></div>
-            <div class="ui-filter-sheet-head">
-                <span class="ui-filter-sheet-title"><i class="fas fa-sliders"></i> فیلتر محصولات</span>
-                <button type="button" class="ui-filter-sheet-close" data-sheet-close aria-label="بستن"><i class="fas fa-times"></i></button>
-            </div>
-            <div class="ui-filter-sheet-body">
-                <div class="pl-controls-sub" style="display:flex; border-top:none; padding-top:0;">
-                    <div class="pl-sub-group">
-                        <select name="category" class="p-select ui-select js-auto-submit" aria-label="فیلتر دسته‌بندی">
-                            <option value="">همه دسته‌بندی‌ها</option>
-                            {% for category in categories %}
-                            <option value="{{ category.id }}" {% if category.id|stringformat:"s" == selected_category %}selected{% endif %}>
-                                {{ category.name }}
-                            </option>
-                            {% endfor %}
-                        </select>
-
-                        <select name="department" class="p-select ui-select js-auto-submit" aria-label="فیلتر بخش درخواست">
-                            <option value="">همه بخش‌های درخواست</option>
-                            <option value="general" {% if selected_department == 'general' %}selected{% endif %}>عمومی کل (همه بخش‌ها)</option>
-                            <option value="general_kitchen_bar" {% if selected_department == 'general_kitchen_bar' %}selected{% endif %}>عمومی آشپزخانه و بار</option>
-                            <option value="general_other" {% if selected_department == 'general_other' %}selected{% endif %}>عمومی سایر بخش‌ها</option>
-                            <option value="none" {% if selected_department == 'none' %}selected{% endif %}>بدون بخش</option>
-                            {% for dep in departments_qs %}
-                            <option value="{{ dep.id }}" {% if dep.id|stringformat:"s" == selected_department %}selected{% endif %}>
-                                {{ dep.name }}
-                            </option>
-                            {% endfor %}
-                        </select>
-
-                        <select name="is_active" class="p-select is-sub ui-select js-auto-submit" aria-label="فیلتر وضعیت">
-                            <option value="">همه وضعیت‌ها</option>
-                            <option value="true" {% if selected_status == 'true' %}selected{% endif %}>فقط فعال</option>
-                            <option value="false" {% if selected_status == 'false' %}selected{% endif %}>فقط غیرفعال</option>
-                        </select>
-
-                        <select name="pricing" class="p-select is-sub ui-select js-auto-submit" aria-label="فیلتر قیمت">
-                            <option value="">همه قیمت‌ها</option>
-                            <option value="priced" {% if selected_pricing == 'priced' %}selected{% endif %}>فقط قیمت‌دار</option>
-                            <option value="unpriced" {% if selected_pricing == 'unpriced' %}selected{% endif %}>بدون قیمت</option>
-                        </select>
-
-                        <select name="recipe" class="p-select is-sub ui-select js-auto-submit" aria-label="فیلتر وضعیت رسپی">
-                            <option value="">همه وضعیت‌های رسپی</option>
-                            <option value="used" {% if selected_recipe == 'used' %}selected{% endif %}>فقط در رسپی</option>
-                            <option value="missing" {% if selected_recipe == 'missing' %}selected{% endif %}>فقط بدون رسپی (مخفی)</option>
-                            <option value="free" {% if selected_recipe == 'free' %}selected{% endif %}>فقط بدون نیاز به رسپی</option>
-                        </select>
-                    </div>
-
-                    <span class="pl-count-label">
-                        <strong>{{ product_stats.total|number_format }}</strong> محصول
-                    </span>
-                </div>
-            </div>
-            <div class="ui-filter-sheet-foot">
-                <button type="submit" class="ui-btn ui-btn-primary">اعمال فیلترها</button>
-                <a href="{% url 'product_list' cafe_code=cafe_code %}" class="ui-btn ui-btn-ghost">حذف فیلترها</a>
-            </div>
-        </div>
-    </form>
-
-    <!-- 4. لیست کارت موبایل + جدول دسکتاپ -->
-    {% if products %}
-    <div class="ui-mobile-list">
-        {% for product in products %}
-        <article class="ui-mcard">
-            <div class="ui-mcard-head">
-                <div>
-                    <div class="ui-mcard-title">{{ product.name }}</div>
-                    <div class="ui-mcard-sub">
-                        {% if product.category %}{{ product.category.name }}{% else %}بدون دسته{% endif %}
-                        {% if product.unit %} · {{ product.unit.name }}{% endif %}
+    <!-- 3. Unified Single-Surface Catalog Sheet (Toolbar + Data) -->
+    <section class="pl-sheet" aria-label="فهرست و فیلتر محصولات">
+        <form method="GET" id="productFilterForm" class="pl-toolbar">
+            <div class="pl-toolbar-primary">
+                <div class="pl-search-group">
+                    <div class="pl-search-field">
+                        <i class="fas fa-search" aria-hidden="true"></i>
+                        <input type="search" name="search" value="{{ search }}" class="pl-search-input"
+                               placeholder="جستجوی نام محصول و فشردن Enter..." aria-label="جستجوی نام محصول">
                     </div>
                 </div>
-                {% if product.is_active %}
-                <span class="ui-pill is-ok">فعال</span>
-                {% else %}
-                <span class="ui-pill is-muted">غیرفعال</span>
-                {% endif %}
-            </div>
-            <div class="ui-mcard-grid">
-                <div class="ui-mcard-kv">
-                    <span class="ui-mcard-k">قیمت پایه</span>
-                    <span class="ui-mcard-v ui-num">
-                        {% if product.base_unit_price is not None %}{{ product.base_unit_price|number_format }} ریال{% else %}—{% endif %}
-                    </span>
-                </div>
-                <div class="ui-mcard-kv">
-                    <span class="ui-mcard-k">رسپی</span>
-                    <span class="ui-mcard-v">
-                        {% if product.cogs_used_in_recipe %}در رسپی{% elif product.is_food_category %}بدون رسپی{% else %}آزاد{% endif %}
-                    </span>
-                </div>
-            </div>
-            <div class="ui-mcard-foot">
-                <div class="ui-mcard-actions">
-                    <a href="{% url 'product_update' cafe_code=cafe_code product_id=product.id %}" class="ui-btn ui-btn-ghost">
-                        <i class="fas fa-pen"></i> ویرایش
-                    </a>
-                    <a href="{% url 'product_delete' cafe_code=cafe_code product_id=product.id %}" class="ui-btn ui-btn-danger">
-                        <i class="fas fa-trash-can"></i> حذف
-                    </a>
-                </div>
-            </div>
-        </article>
-        {% endfor %}
-    </div>
 
-    <section class="pl-table-card ui-desktop-table">
-        <div class="table-scroll">
+                <div class="pl-toolbar-right">
+                    <div class="pl-segmented" role="radiogroup" aria-label="فیلتر وضعیت فعال بودن">
+                        <label class="pl-seg-option">
+                            <input type="radio" name="is_active" value="" class="js-auto-submit" {% if not selected_status %}checked{% endif %}>
+                            <span>همه</span>
+                        </label>
+                        <label class="pl-seg-option">
+                            <input type="radio" name="is_active" value="true" class="js-auto-submit" {% if selected_status == 'true' %}checked{% endif %}>
+                            <span>فعال</span>
+                        </label>
+                        <label class="pl-seg-option">
+                            <input type="radio" name="is_active" value="false" class="js-auto-submit" {% if selected_status == 'false' %}checked{% endif %}>
+                            <span>غیرفعال</span>
+                        </label>
+                    </div>
+
+                    <button type="button" class="pl-mobile-filter-trigger" data-sheet-open="#productFilterSheet">
+                        <i class="fas fa-sliders" aria-hidden="true"></i>
+                        <span>فیلترها</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Single-source filter controls: inline on desktop, bottom sheet on mobile -->
+            <div class="ui-filter-sheet" id="productFilterSheet" aria-label="فیلترهای پیشرفته محصولات">
+                <div class="ui-filter-sheet-handle"></div>
+                <div class="ui-filter-sheet-head">
+                    <span class="ui-filter-sheet-title"><i class="fas fa-sliders" aria-hidden="true"></i> فیلتر محصولات</span>
+                    <button type="button" class="ui-filter-sheet-close" data-sheet-close aria-label="بستن"><i class="fas fa-times" aria-hidden="true"></i></button>
+                </div>
+                <div class="ui-filter-sheet-body">
+                    <div class="pl-filter-row">
+                        <div class="pl-filter-selects">
+                            <select name="category" class="pl-select js-auto-submit {% if selected_category %}is-filtered{% endif %}" aria-label="فیلتر دسته‌بندی">
+                                <option value="">همه دسته‌بندی‌ها</option>
+                                {% for category in categories %}
+                                <option value="{{ category.id }}" {% if category.id|stringformat:"s" == selected_category %}selected{% endif %}>
+                                    {{ category.name }}
+                                </option>
+                                {% endfor %}
+                            </select>
+
+                            <select name="department" class="pl-select js-auto-submit {% if selected_department %}is-filtered{% endif %}" aria-label="فیلتر بخش درخواست">
+                                <option value="">همه بخش‌های درخواست</option>
+                                <option value="general" {% if selected_department == 'general' %}selected{% endif %}>عمومی کل (همه بخش‌ها)</option>
+                                <option value="general_kitchen_bar" {% if selected_department == 'general_kitchen_bar' %}selected{% endif %}>عمومی آشپزخانه و بار</option>
+                                <option value="general_other" {% if selected_department == 'general_other' %}selected{% endif %}>عمومی سایر بخش‌ها</option>
+                                <option value="none" {% if selected_department == 'none' %}selected{% endif %}>بدون بخش</option>
+                                {% for dep in departments_qs %}
+                                <option value="{{ dep.id }}" {% if dep.id|stringformat:"s" == selected_department %}selected{% endif %}>
+                                    {{ dep.name }}
+                                </option>
+                                {% endfor %}
+                            </select>
+
+                            <select name="pricing" class="pl-select js-auto-submit {% if selected_pricing %}is-filtered{% endif %}" aria-label="فیلتر قیمت">
+                                <option value="">همه وضعیت‌های قیمت</option>
+                                <option value="priced" {% if selected_pricing == 'priced' %}selected{% endif %}>فقط قیمت‌دار</option>
+                                <option value="unpriced" {% if selected_pricing == 'unpriced' %}selected{% endif %}>بدون قیمت</option>
+                            </select>
+
+                            <select name="recipe" class="pl-select js-auto-submit {% if selected_recipe %}is-filtered{% endif %}" aria-label="فیلتر وضعیت رسپی">
+                                <option value="">همه وضعیت‌های رسپی</option>
+                                <option value="used" {% if selected_recipe == 'used' %}selected{% endif %}>فقط در رسپی</option>
+                                <option value="missing" {% if selected_recipe == 'missing' %}selected{% endif %}>فقط بدون رسپی (مخفی)</option>
+                                <option value="free" {% if selected_recipe == 'free' %}selected{% endif %}>فقط بدون نیاز به رسپی</option>
+                            </select>
+                        </div>
+
+                        <div class="pl-filter-meta">
+                            {% if search or selected_category or selected_department or selected_status or selected_pricing or selected_recipe %}
+                            <a href="{% url 'product_list' cafe_code=cafe_code %}" class="pl-clear-link" title="حذف همه فیلترها">
+                                <i class="fas fa-xmark" aria-hidden="true"></i>
+                                <span>پاک‌کردن فیلترها</span>
+                            </a>
+                            {% endif %}
+                            <span class="pl-result-count">
+                                <strong>{{ product_stats.total|number_format }}</strong> محصول
+                            </span>
+                        </div>
+                    </div>
+                </div>
+                <div class="ui-filter-sheet-foot">
+                    <button type="submit" class="ui-btn ui-btn-primary">اعمال فیلترها</button>
+                    <a href="{% url 'product_list' cafe_code=cafe_code %}" class="ui-btn ui-btn-ghost">حذف فیلترها</a>
+                </div>
+            </div>
+        </form>
+
+        {% if products %}
+        <!-- Mobile Catalog List -->
+        <div class="pl-mobile-list">
+            {% for product in products %}
+            <article class="pl-mitem">
+                <div class="pl-mitem-top">
+                    <div class="pl-masthead-copy">
+                        <div class="pl-prod-head">
+                            <span class="pl-prod-name">{{ product.name }}</span>
+                            {% if product.unit %}
+                            <span class="pl-prod-unit">· {{ product.unit.symbol|default:product.unit.name }}</span>
+                            {% endif %}
+                        </div>
+                        <div class="pl-prod-meta">
+                            {% if product.category %}
+                                {% if product.is_rd_category %}
+                                <span class="pl-flag-warn"><i class="fas fa-flask" aria-hidden="true"></i> {{ product.category.name }}</span>
+                                {% else %}
+                                <span>{{ product.category.name }}</span>
+                                {% endif %}
+                            {% else %}
+                                <span>بدون دسته‌بندی</span>
+                            {% endif %}
+                            {% if not product.is_complete %}
+                            <span class="pl-flag-warn">· اطلاعات ناقص</span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <form method="POST" action="{% url 'product_toggle_active' cafe_code=cafe_code product_id=product.id %}">
+                        {% csrf_token %}
+                        {% if search %}<input type="hidden" name="filter_search" value="{{ search }}">{% endif %}
+                        {% if selected_category %}<input type="hidden" name="filter_category" value="{{ selected_category }}">{% endif %}
+                        {% if selected_department %}<input type="hidden" name="filter_department" value="{{ selected_department }}">{% endif %}
+                        {% if selected_status %}<input type="hidden" name="filter_is_active" value="{{ selected_status }}">{% endif %}
+                        {% if selected_pricing %}<input type="hidden" name="filter_pricing" value="{{ selected_pricing }}">{% endif %}
+                        {% if selected_recipe %}<input type="hidden" name="filter_recipe" value="{{ selected_recipe }}">{% endif %}
+                        <button type="submit" class="pl-status-toggle {% if product.is_active %}is-active{% else %}is-off{% endif %}">
+                            <span class="pl-status-dot" aria-hidden="true"></span>
+                            <span>{% if product.is_active %}فعال{% else %}غیرفعال{% endif %}</span>
+                        </button>
+                    </form>
+                </div>
+
+                <div class="pl-mitem-grid">
+                    <div class="pl-mitem-kv">
+                        <span class="pl-mitem-k">قیمت پایه</span>
+                        <span class="pl-mitem-v">
+                            {% if product.base_unit_price is not None %}{{ product.base_unit_price|number_format }} ریال{% else %}ثبت نشده{% endif %}
+                        </span>
+                    </div>
+                    <div class="pl-mitem-kv">
+                        <span class="pl-mitem-k">وضعیت رسپی</span>
+                        <span class="pl-mitem-v">
+                            {% if product.is_food_category %}
+                                {% if product.cogs_used_in_recipe %}در رسپی{% else %}مخفی (بدون رسپی){% endif %}
+                            {% elif product.cogs_used_in_recipe %}
+                                در رسپی
+                            {% else %}
+                                بدون نیاز به رسپی
+                            {% endif %}
+                        </span>
+                    </div>
+                </div>
+
+                <div class="pl-mitem-foot">
+                    <a href="{% url 'product_update' cafe_code=cafe_code product_id=product.id %}" class="pl-action-link pl-action-edit">
+                        <i class="fas fa-pen" aria-hidden="true"></i>
+                        <span>ویرایش</span>
+                    </a>
+                    <a href="{% url 'product_delete' cafe_code=cafe_code product_id=product.id %}" class="pl-action-link pl-action-del">
+                        <i class="fas fa-trash-can" aria-hidden="true"></i>
+                        <span>حذف</span>
+                    </a>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+
+        <!-- Desktop Data Table -->
+        <div class="pl-table-scroll">
             <table class="pl-table">
                 <thead>
                     <tr>
@@ -807,97 +1100,96 @@
                 <tbody>
                     {% for product in products %}
                     <tr>
-                        <!-- محصول و دسته‌بندی -->
+                        <!-- Product & Category -->
                         <td>
-                            <div class="p-name-row">
-                                <span class="p-name">{{ product.name }}</span>
+                            <div class="pl-prod-head">
+                                <span class="pl-prod-name">{{ product.name }}</span>
                                 {% if product.unit %}
-                                <span class="p-chip-muted" style="border-style:solid; border-color:var(--border-light);">{{ product.unit.symbol|default:product.unit.name }}</span>
-                                {% endif %}
-                                {% if not product.is_complete %}
-                                <span class="p-incomplete" title="اطلاعات این کالا کامل نیست؛ در پیشنهادهای درخواست نمایش داده نمی‌شود">
-                                    <i class="fas fa-triangle-exclamation" style="font-size:0.65rem;"></i> ناقص
-                                </span>
+                                <span class="pl-prod-unit">· {{ product.unit.symbol|default:product.unit.name }}</span>
                                 {% endif %}
                             </div>
-                            <div class="p-meta-row">
+                            <div class="pl-prod-meta">
                                 {% if product.category %}
                                     {% if product.is_rd_category %}
-                                    <span class="p-chip-rd" title="کالای تعریف‌شده توسط درخواست‌کننده — تا بررسی مدیریت در این دسته می‌ماند">
-                                        <i class="fas fa-flask" style="font-size:0.65rem;"></i> {{ product.category.name }}
+                                    <span class="pl-flag-warn" title="کالای تعریف‌شده توسط درخواست‌کننده تا بررسی مدیریت در این دسته می‌ماند">
+                                        <i class="fas fa-flask" aria-hidden="true"></i>
+                                        <span>{{ product.category.name }}</span>
                                     </span>
                                     {% else %}
-                                    <span style="font-size:0.74rem; color:var(--text-muted);">{{ product.category.name }}</span>
+                                    <span>{{ product.category.name }}</span>
                                     {% endif %}
                                 {% else %}
-                                    <span style="font-size:0.73rem; color:var(--text-muted);">بدون دسته‌بندی</span>
+                                    <span>بدون دسته‌بندی</span>
+                                {% endif %}
+                                {% if not product.is_complete %}
+                                <span class="pl-flag-warn" title="اطلاعات این کالا کامل نیست و در پیشنهادهای درخواست نمایش داده نمی‌شود">
+                                    · <i class="fas fa-triangle-exclamation" aria-hidden="true"></i> ناقص
+                                </span>
                                 {% endif %}
                             </div>
                             {% if product.description %}
-                            <div class="p-sub" title="{{ product.description }}">
-                                {{ product.description|truncatechars:56 }}
-                            </div>
+                            <div class="pl-prod-desc" title="{{ product.description }}">{{ product.description }}</div>
                             {% endif %}
                         </td>
 
-                        <!-- بخش‌های درخواست -->
+                        <!-- Request Departments -->
                         <td>
-                            <div style="display:flex; flex-wrap:wrap; gap:0.28rem;">
-                                {% for sec_label in product.request_section_labels %}
-                                <span class="{% if sec_label == 'عمومی کل' or sec_label == 'عمومی آشپزخانه و بار' or sec_label == 'عمومی سایر بخش‌ها' or sec_label == 'عمومی' %}p-chip{% elif sec_label == 'بدون بخش' %}p-chip-muted{% else %}p-chip-accent{% endif %}">{{ sec_label }}</span>
-                                {% endfor %}
+                            <div class="pl-depts {% if product.request_section_labels|length == 1 and product.request_section_labels.0 == 'بدون بخش' %}is-muted{% endif %}">
+                                {% for sec_label in product.request_section_labels %}{{ sec_label }}{% if not forloop.last %}، {% endif %}{% endfor %}
                             </div>
                         </td>
 
-                        <!-- قیمت واحد کوچک‌ترین واحد -->
+                        <!-- Base Unit Price -->
                         <td>
                             {% if product.base_unit_price is not None %}
-                            <div class="p-price">{{ product.base_unit_price|number_format }}<span class="p-price-unit">ریال</span></div>
-                            <div class="p-sub">هر ۱ {{ product.smallest_unit|default:"واحد" }}</div>
+                            <div class="pl-price">{{ product.base_unit_price|number_format }}<span class="pl-price-currency">ریال</span></div>
+                            <div class="pl-cell-sub">هر ۱ {{ product.smallest_unit|default:"واحد" }}</div>
                             {% else %}
-                            <span class="muted-dash">—</span>
+                            <span class="pl-unpriced">ثبت نشده</span>
                             {% endif %}
                         </td>
 
-                        <!-- حداقل موجودی + انبار مقصد + عمر مفید -->
+                        <!-- Min Stock, Warehouse, Shelf Life -->
                         <td>
-                            <div class="p-stock-cell">
-                                <span>حداقل: <span class="p-num">{{ product.min_stock }}</span>{% if product.unit %} {{ product.unit.symbol|default:product.unit.name }}{% endif %}</span>
+                            <div class="pl-stock-stack">
+                                <span>حداقل <span class="pl-num">{{ product.min_stock }}</span>{% if product.unit %} {{ product.unit.symbol|default:product.unit.name }}{% endif %}</span>
                                 {% if product.destination_warehouse %}
-                                <span style="font-size:0.72rem; color:var(--primary-dark, #7C3AED); font-weight:600;">
-                                    <i class="fas fa-warehouse" style="font-size:0.65rem;"></i> {{ product.destination_warehouse.name }}
-                                </span>
+                                <span class="pl-warehouse-line">{{ product.destination_warehouse.name }}</span>
                                 {% endif %}
                                 {% if product.shelf_life_days %}
-                                <span style="font-size:0.72rem; color:var(--text-muted);">عمر مفید: {{ product.shelf_life_days }} روز</span>
+                                <span class="pl-cell-sub">عمر مفید {{ product.shelf_life_days }} روز</span>
                                 {% endif %}
                             </div>
                         </td>
 
-                        <!-- مصرف در رسپی منو + قابلیت سفارش -->
+                        <!-- Recipe & Orderability Status -->
                         <td>
                             {% if product.is_food_category %}
                                 {% if product.cogs_used_in_recipe %}
-                                <span class="p-recipe is-used" title="این کالا در رسپی منو مصرف می‌شود و برای درخواست‌کننده قابل انتخاب است">
-                                    <i class="fas fa-utensils"></i> در رسپی (فعال در سفارش)
+                                <span class="pl-semantic is-used" title="این کالا در رسپی منو مصرف می‌شود و برای درخواست‌کننده قابل انتخاب است">
+                                    <span class="pl-semantic-dot" aria-hidden="true"></span>
+                                    <span>در رسپی (فعال)</span>
                                 </span>
                                 {% else %}
-                                <span class="p-recipe is-blocked" title="کالای غذایی بدون رسپی؛ تا وقتی در رسپی منو مصرف نشود، در فرم درخواست دیده نمی‌شود">
-                                    <i class="fas fa-eye-slash"></i> بدون رسپی (مخفی در سفارش)
+                                <span class="pl-semantic is-blocked" title="کالای غذایی بدون رسپی تا زمان ثبت در رسپی منو در فرم درخواست دیده نمی‌شود">
+                                    <span class="pl-semantic-dot" aria-hidden="true"></span>
+                                    <span>بدون رسپی (مخفی)</span>
                                 </span>
                                 {% endif %}
                             {% elif product.cogs_used_in_recipe %}
-                                <span class="p-recipe is-used" title="این کالا در رسپی منو مصرف می‌شود">
-                                    <i class="fas fa-utensils"></i> در رسپی
+                                <span class="pl-semantic is-used" title="این کالا در رسپی منو مصرف می‌شود">
+                                    <span class="pl-semantic-dot" aria-hidden="true"></span>
+                                    <span>در رسپی</span>
                                 </span>
                             {% else %}
-                                <span class="p-recipe is-na" title="این دسته مواد غذایی نیست؛ بدون رسپی هم قابل سفارش است">
-                                    <i class="fas fa-check"></i> بدون نیاز به رسپی
+                                <span class="pl-semantic is-free" title="این دسته مواد غذایی نیست و بدون رسپی هم قابل سفارش است">
+                                    <span class="pl-semantic-dot" aria-hidden="true"></span>
+                                    <span>بدون نیاز به رسپی</span>
                                 </span>
                             {% endif %}
                         </td>
 
-                        <!-- وضعیت سفارش‌گذاری (قابل تغییر با کلیک) -->
+                        <!-- Interactive Active Toggle -->
                         <td>
                             <form method="POST" action="{% url 'product_toggle_active' cafe_code=cafe_code product_id=product.id %}" style="display:inline;">
                                 {% csrf_token %}
@@ -908,24 +1200,26 @@
                                 {% if selected_pricing %}<input type="hidden" name="filter_pricing" value="{{ selected_pricing }}">{% endif %}
                                 {% if selected_recipe %}<input type="hidden" name="filter_recipe" value="{{ selected_recipe }}">{% endif %}
                                 <button type="submit"
-                                        class="p-status-btn {% if product.is_active %}is-active{% else %}is-off{% endif %}"
-                                        title="{% if product.is_active %}فعال در سفارش‌گذاری — برای غیرفعال‌کردن کلیک کنید{% else %}غیرفعال در سفارش‌گذاری — برای فعال‌کردن کلیک کنید{% endif %}">
-                                    <span class="p-dot"></span>
-                                    {% if product.is_active %}فعال{% else %}غیرفعال{% endif %}
+                                        class="pl-status-toggle {% if product.is_active %}is-active{% else %}is-off{% endif %}"
+                                        title="{% if product.is_active %}فعال در سفارش‌گذاری؛ برای غیرفعال‌کردن کلیک کنید{% else %}غیرفعال در سفارش‌گذاری؛ برای فعال‌کردن کلیک کنید{% endif %}">
+                                    <span class="pl-status-dot" aria-hidden="true"></span>
+                                    <span>{% if product.is_active %}فعال{% else %}غیرفعال{% endif %}</span>
                                 </button>
                             </form>
                         </td>
 
-                        <!-- عملیات -->
+                        <!-- Row Actions -->
                         <td style="text-align:left;">
-                            <div class="p-actions">
+                            <div class="pl-actions">
                                 <a href="{% url 'product_update' cafe_code=cafe_code product_id=product.id %}"
-                                   class="act-chip act-edit" title="ویرایش محصول">
-                                    <i class="fas fa-pen"></i> ویرایش
+                                   class="pl-action-link pl-action-edit" title="ویرایش محصول">
+                                    <i class="fas fa-pen" aria-hidden="true"></i>
+                                    <span>ویرایش</span>
                                 </a>
                                 <a href="{% url 'product_delete' cafe_code=cafe_code product_id=product.id %}"
-                                   class="act-chip act-del" title="حذف محصول">
-                                    <i class="fas fa-trash-can"></i> حذف
+                                   class="pl-action-link pl-action-del" title="حذف محصول">
+                                    <i class="fas fa-trash-can" aria-hidden="true"></i>
+                                    <span>حذف</span>
                                 </a>
                             </div>
                         </td>
@@ -934,36 +1228,34 @@
                 </tbody>
             </table>
         </div>
+        {% else %}
+        <div class="pl-empty">
+            <h2 class="pl-empty-title">محصولی یافت نشد</h2>
+            <p class="pl-empty-sub">هیچ محصولی با معیارهای جستجو یا فیلتر فعلی مطابقت ندارد.</p>
+            <a href="{% url 'product_create' cafe_code=cafe_code %}" class="pl-cta">
+                <i class="fas fa-plus" aria-hidden="true"></i>
+                <span>افزودن محصول جدید</span>
+            </a>
+        </div>
+        {% endif %}
     </section>
 
-    {% if page_obj.has_other_pages %}
-    <div class="ui-pagination">
+    {% if products and page_obj.has_other_pages %}
+    <nav class="ui-pagination" aria-label="صفحه‌بندی محصولات">
         {% if page_obj.has_previous %}
-        <a href="?page={{ page_obj.previous_page_number }}{% if pagination_query %}&{{ pagination_query }}{% endif %}" aria-label="صفحه قبلی"><i class="fas fa-chevron-right"></i></a>
+        <a href="?page={{ page_obj.previous_page_number }}{% if pagination_query %}&{{ pagination_query }}{% endif %}" aria-label="صفحه قبلی"><i class="fas fa-chevron-right" aria-hidden="true"></i></a>
         {% endif %}
         {% for num in page_obj.paginator.page_range %}
             {% if page_obj.number == num %}
-            <span class="is-active">{{ num }}</span>
+            <span class="is-active" aria-current="page">{{ num }}</span>
             {% elif num > page_obj.number|add:-3 and num < page_obj.number|add:3 %}
             <a href="?page={{ num }}{% if pagination_query %}&{{ pagination_query }}{% endif %}">{{ num }}</a>
             {% endif %}
         {% endfor %}
         {% if page_obj.has_next %}
-        <a href="?page={{ page_obj.next_page_number }}{% if pagination_query %}&{{ pagination_query }}{% endif %}" aria-label="صفحه بعدی"><i class="fas fa-chevron-left"></i></a>
+        <a href="?page={{ page_obj.next_page_number }}{% if pagination_query %}&{{ pagination_query }}{% endif %}" aria-label="صفحه بعدی"><i class="fas fa-chevron-left" aria-hidden="true"></i></a>
         {% endif %}
-    </div>
-    {% endif %}
-    {% else %}
-    <section class="pl-table-card">
-        <div class="pl-empty">
-            <i class="fas fa-box-open"></i>
-            <div class="pl-empty-title">محصولی یافت نشد</div>
-            <div class="pl-empty-sub">هیچ محصولی با معیارهای جستجو یا فیلتر فعلی مطابقت ندارد.</div>
-            <a href="{% url 'product_create' cafe_code=cafe_code %}" class="pl-btn pl-btn-primary">
-                <i class="fas fa-plus"></i> افزودن اولین محصول
-            </a>
-        </div>
-    </section>
+    </nav>
     {% endif %}
 </div>
 {% endblock %}
@@ -973,8 +1265,11 @@
 (function () {
     var form = document.getElementById('productFilterForm');
     if (!form) return;
-    form.querySelectorAll('.js-auto-submit').forEach(function (sel) {
-        sel.addEventListener('change', function () {
+    form.querySelectorAll('.js-auto-submit').forEach(function (ctrl) {
+        ctrl.addEventListener('change', function () {
+            if (window.matchMedia('(max-width: 767px)').matches && ctrl.closest('.ui-filter-sheet')) {
+                return;
+            }
             form.submit();
         });
     });

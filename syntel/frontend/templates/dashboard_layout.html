@@ -7,13 +7,14 @@
 
     <link rel="preload" as="font" type="font/woff2" crossorigin href="{% static 'fonts/vazir/Vazir-Regular.woff2' %}">
     <link rel="preload" as="font" type="font/woff2" crossorigin href="{% static 'fonts/vazir/Vazir-Bold.woff2' %}">
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="{% static 'fonts/brand/PlusJakartaSans-ExtraBold.woff2' %}">
     <link href="{% static 'fonts/vazir-font.css' %}" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'vendor/fontawesome/css/all.min.css' %}">
     <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
 
-    <link rel="stylesheet" href="{% static 'css/dashboard_layout.css' %}?v=20261201b">
-    <link rel="stylesheet" href="{% static 'css/ui_system.css' %}?v=20261201b">
-    <link rel="stylesheet" href="{% static 'css/mobile_app.css' %}?v=20261201b">
+    <link rel="stylesheet" href="{% static 'css/dashboard_layout.css' %}?v=20261203d">
+    <link rel="stylesheet" href="{% static 'css/ui_system.css' %}?v=20261203d">
+    <link rel="stylesheet" href="{% static 'css/mobile_app.css' %}?v=20261203d">
     <script src="{% static 'js/pwa.js' %}?v=20261201b" defer></script>
     <script src="{% static 'js/mobile_ui.js' %}?v=20261201b" defer></script>
     {% comment %}
@@ -24,6 +25,7 @@
     {% block extra_css %}{% endblock %}
 </head>
 <body>
+    {% include 'includes/kuker_splash.html' %}
     {% if user.is_authenticated %}
     <!-- Mobile App Bar (< 1024px) -->
     <header class="mobile-top-bar" id="mobileTopBar">
@@ -40,21 +42,14 @@
             <span class="mobile-app-bar-title" id="mobileAppBarTitle">{% block mobile_title %}{% endblock %}</span>
             <div class="mobile-app-bar-brand" id="mobileAppBarBrand">
                 <span class="mobile-brand-mark" aria-hidden="true">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="url(#k-gradient-mobile)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <defs>
-                            <linearGradient id="k-gradient-mobile" x1="0%" y1="0%" x2="100%" y2="100%">
-                                <stop offset="0%" stop-color="#ec4899" />
-                                <stop offset="100%" stop-color="#8b5cf6" />
-                            </linearGradient>
-                        </defs>
-                        <path d="M17 4v16"></path>
-                        <path d="M6 4l11 8"></path>
-                        <path d="M17 12l-11 8"></path>
+                    <svg width="24" height="24" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <rect x="5" y="5" width="6" height="26" rx="3" fill="#0F172A"/>
+                        <path d="M27 8L16 18" stroke="#7C3AED" stroke-width="6" stroke-linecap="round"/>
+                        <path d="M22.2 23.2L27 28" stroke="#0F172A" stroke-width="6" stroke-linecap="round"/>
                     </svg>
                 </span>
                 <span class="mobile-top-bar-cafe-name">{{ current_cafe.name|default:"Kuker" }}</span>
                 <span class="mobile-top-bar-date" id="mobileTopBarDate" aria-label="تاریخ امروز">
-                    <i class="far fa-calendar" aria-hidden="true"></i>
                     <span id="mobileTopBarDateText"></span>
                 </span>
             </div>
@@ -78,70 +73,55 @@
         <aside class="sidebar" id="sidebar" role="navigation" aria-label="منوی اصلی">
             <!-- Brand -->
             <a href="{% if cafe_code %}{% if user.role == 'ceo' %}{% url 'all_departments_requests' cafe_code=cafe_code %}{% elif user.role == 'manager' %}{% url 'management_dashboard' cafe_code=cafe_code %}{% elif user.role == 'admin' or user.role == 'accounting' or user.role == 'finance_manager' %}{% url 'finance_dashboard' cafe_code=cafe_code %}{% elif user.role in 'kitchen,bar,counter,cashier,facilities,requester' %}{% url 'mobile_dashboard' cafe_code=cafe_code %}{% elif user.role == 'purchasing' %}{% url 'purchase_officer_dashboard' cafe_code=cafe_code %}{% elif user.role == 'warehouse' %}{% url 'warehouse_officer_dashboard' cafe_code=cafe_code %}{% else %}{% url 'dashboard' cafe_code=cafe_code %}{% endif %}{% else %}{% url 'select_cafe' %}{% endif %}" class="sidebar-brand" style="text-decoration:none;">
-                <!-- لوگوی کوکر + نوشته Kuker — عیناً همان لوگوی صفحه ورود -->
                 <div class="sidebar-brand-inner">
-                    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="url(#k-gradient-sidebar)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <defs>
-                            <linearGradient id="k-gradient-sidebar" x1="0%" y1="0%" x2="100%" y2="100%">
-                                <stop offset="0%" stop-color="#ec4899"></stop>
-                                <stop offset="100%" stop-color="#8b5cf6"></stop>
-                            </linearGradient>
-                        </defs>
-                        <path d="M17 4v16"></path>
-                        <path d="M6 4l11 8"></path>
-                        <path d="M17 12l-11 8"></path>
-                    </svg>
+                    <span class="sidebar-brand-mark" aria-hidden="true">
+                        <svg width="30" height="30" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                            <rect x="5" y="5" width="6" height="26" rx="3" fill="#0F172A"/>
+                            <path d="M27 8L16 18" stroke="#7C3AED" stroke-width="6" stroke-linecap="round"/>
+                            <path d="M22.2 23.2L27 28" stroke="#0F172A" stroke-width="6" stroke-linecap="round"/>
+                        </svg>
+                    </span>
                     <span class="sidebar-brand-wordmark">Kuker</span>
                 </div>
             </a>
 
-            <!-- کارت یکپارچه کاربر، نقش، کافه فعال و تغییر کافه — هماهنگ با ui_system.css -->
-            <!-- سوپرادمین‌ها: لینک مستقیم به کافه «دیگر» (بدون صفحه انتخاب) — فقط اگر فقط یک کافه فعال باشد به select_cafe برمی‌گردد -->
-            <!-- برای کاربران درخواست‌دهنده و مسئول انبار دکمه تغییر کافه نمایش داده نمی‌شود -->
+            <!-- Frameless Account & Cafe Context -->
             <div class="sidebar-context">
-                <div class="sidebar-account-card">
-                    <div class="sidebar-account-head">
-                        <div class="sidebar-user">
-                            <div class="user-avatar" aria-hidden="true">{{ user.get_full_name|default:user.username|slice:":1" }}</div>
-                            <div class="user-meta">
-                                <div class="user-name" title="{{ user.get_full_name|default:user.username }}">{{ user.get_full_name|default:user.username }}</div>
-                                <div class="user-handle" title="@{{ user.username }}">@{{ user.username }}</div>
-                            </div>
-                        </div>
-                        <span class="sidebar-role-pill user-role"
-                              title="{% if user.role == 'requester' %}{{ user.department.name|default:user.get_role_display }}{% else %}{{ user.get_role_display }}{% endif %}">
-                            {% if user.role == 'requester' %}{{ user.department.name|default:user.get_role_display }}{% else %}{{ user.get_role_display }}{% endif %}
-                        </span>
-                    </div>
+                <div class="sidebar-cafe-row">
+                    <span class="sidebar-cafe-current" title="{{ current_cafe.name|default:'انتخاب کافه' }}">
+                        <span class="sidebar-cafe-dot" aria-hidden="true"></span>
+                        <span class="sidebar-cafe-name">{{ current_cafe.name|default:"انتخاب کافه" }}</span>
+                    </span>
 
-                    <div class="sidebar-cafe-row">
-                        <span class="sidebar-cafe-current" title="{{ current_cafe.name|default:'انتخاب کافه' }}">
-                            <i class="fas fa-store" aria-hidden="true"></i>
-                            <span class="sidebar-cafe-name">{{ current_cafe.name|default:"انتخاب کافه" }}</span>
-                        </span>
-
-                        {% if user.role not in 'kitchen,bar,counter,cashier,facilities,requester,warehouse' %}
-                        <div class="sidebar-switch-cafe">
-                            {% if can_switch_cafe and other_cafe %}
-                            <a href="{% if user.role == 'ceo' %}{% url 'all_departments_requests' cafe_code=other_cafe.code %}{% else %}{% url 'management_dashboard' cafe_code=other_cafe.code %}{% endif %}"
-                               class="switch-cafe-link"
-                               data-pwa-clear-cache
-                               title="تغییر کافه به {{ other_cafe.name }}"
-                               aria-label="تغییر کافه به {{ other_cafe.name }}">
-                            {% else %}
-                            <a href="{% url 'select_cafe' %}"
-                               class="switch-cafe-link"
-                               data-pwa-clear-cache
-                               title="تغییر کافه"
-                               aria-label="تغییر کافه">
-                            {% endif %}
-                                <i class="fas fa-exchange-alt" aria-hidden="true"></i>
-                                <span>تغییر کافه</span>
-                            </a>
-                        </div>
+                    {% if user.role not in 'kitchen,bar,counter,cashier,facilities,requester,warehouse' %}
+                    <div class="sidebar-switch-cafe">
+                        {% if can_switch_cafe and other_cafe %}
+                        <a href="{% if user.role == 'ceo' %}{% url 'all_departments_requests' cafe_code=other_cafe.code %}{% else %}{% url 'management_dashboard' cafe_code=other_cafe.code %}{% endif %}"
+                           class="switch-cafe-link"
+                           data-pwa-clear-cache
+                           title="تغییر کافه به {{ other_cafe.name }}"
+                           aria-label="تغییر کافه به {{ other_cafe.name }}">
                         {% else %}
-                        <span class="sidebar-cafe-tag">شعبه فعال</span>
+                        <a href="{% url 'select_cafe' %}"
+                           class="switch-cafe-link"
+                           data-pwa-clear-cache
+                           title="تغییر کافه"
+                           aria-label="تغییر کافه">
                         {% endif %}
+                            <i class="fas fa-exchange-alt" aria-hidden="true"></i>
+                            <span>تغییر</span>
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="sidebar-user">
+                    <div class="user-avatar" aria-hidden="true">{{ user.get_full_name|default:user.username|slice:":1" }}</div>
+                    <div class="user-meta">
+                        <div class="user-name" title="{{ user.get_full_name|default:user.username }}">{{ user.get_full_name|default:user.username }}</div>
+                        <div class="user-role" title="{% if user.role == 'requester' %}{{ user.department.name|default:user.get_role_display }}{% else %}{{ user.get_role_display }}{% endif %}">
+                            {% if user.role == 'requester' %}{{ user.department.name|default:user.get_role_display }}{% else %}{{ user.get_role_display }}{% endif %}
+                        </div>
                     </div>
                 </div>
             </div>
@@ -366,9 +346,29 @@
 
                 {% comment %}========== WAREHOUSE =========={% endcomment %}
                 {% if user.role == 'warehouse' %}
-                <div class="nav-section-title">انبار</div>
+                <div class="nav-section-title">عملیات روزانه انبار</div>
                 <a href="{% url 'warehouse_officer_dashboard' cafe_code=cafe_code %}" class="nav-item{% if request.resolver_match.url_name == 'warehouse_officer_dashboard' %} active{% endif %}">
                     <i class="fas fa-clipboard-list"></i><span>درخواست‌های تامین انبار</span>
+                </a>
+                <a href="{% url 'stock_list' cafe_code=cafe_code %}" class="nav-item{% if request.resolver_match.url_name == 'stock_list' %} active{% endif %}">
+                    <i class="fas fa-boxes"></i><span>موجودی انبار</span>
+                </a>
+                <a href="{% url 'stock_by_category' cafe_code=cafe_code %}" class="nav-item{% if request.resolver_match.url_name == 'stock_by_category' or request.resolver_match.url_name == 'stock_category_items' %} active{% endif %}">
+                    <i class="fas fa-layer-group"></i><span>موجودی بر اساس دسته‌بندی</span>
+                </a>
+                <a href="{% url 'warehouse_management' cafe_code=cafe_code %}" class="nav-item{% if request.resolver_match.url_name == 'warehouse_management' or request.resolver_match.url_name == 'warehouse_inventory_check' %} active{% endif %}">
+                    <i class="fas fa-warehouse"></i><span>انبارها و انبارگردانی</span>
+                </a>
+                <a href="{% url 'stock_movements' cafe_code=cafe_code %}" class="nav-item{% if request.resolver_match.url_name == 'stock_movements' %} active{% endif %}">
+                    <i class="fas fa-chart-line"></i><span>سوابق حرکت</span>
+                </a>
+
+                <div class="nav-section-title">حواله‌ها و خرید</div>
+                <a href="{% url 'voucher_create' cafe_code=cafe_code voucher_type='receipt' %}" class="nav-item{% if request.resolver_match.url_name == 'voucher_create' %} active{% endif %}">
+                    <i class="fas fa-plus"></i><span>ثبت حواله</span>
+                </a>
+                <a href="{% url 'voucher_list' cafe_code=cafe_code %}" class="nav-item{% if request.resolver_match.url_name == 'voucher_list' or request.resolver_match.url_name == 'voucher_detail' or request.resolver_match.url_name == 'voucher_edit' or request.resolver_match.url_name == 'voucher_approve' or request.resolver_match.url_name == 'voucher_reverse' %} active{% endif %}">
+                    <i class="fas fa-file-invoice"></i><span>لیست حواله‌ها</span>
                 </a>
                 <a href="{% url 'warehouse_purchase_draft' cafe_code=cafe_code %}" class="nav-item{% if request.resolver_match.url_name == 'warehouse_purchase_draft' %} active{% endif %}">
                     <i class="fas fa-cart-shopping"></i><span>درخواست خرید</span>
@@ -379,29 +379,14 @@
                 <a href="{% url 'purchase_orders_status' cafe_code=cafe_code %}" class="nav-item{% if request.resolver_match.url_name == 'purchase_orders_status' %} active{% endif %}">
                     <i class="fas fa-tasks"></i><span>وضعیت خرید</span>
                 </a>
-                <a href="{% url 'stock_list' cafe_code=cafe_code %}" class="nav-item{% if request.resolver_match.url_name == 'stock_list' %} active{% endif %}">
-                    <i class="fas fa-boxes"></i><span>موجودی انبار</span>
-                </a>
-                <a href="{% url 'stock_movements' cafe_code=cafe_code %}" class="nav-item{% if request.resolver_match.url_name == 'stock_movements' %} active{% endif %}">
-                    <i class="fas fa-chart-line"></i><span>سوابق حرکت</span>
-                </a>
-                <a href="{% url 'warehouse_management' cafe_code=cafe_code %}" class="nav-item{% if request.resolver_match.url_name == 'warehouse_management' %} active{% endif %}">
-                    <i class="fas fa-warehouse"></i><span>مدیریت انبارها</span>
-                </a>
+
+                <div class="nav-section-title">گزارش‌ها و اموال</div>
                 <a href="{% url 'consumption_report' cafe_code=cafe_code %}" class="nav-item{% if request.resolver_match.url_name == 'consumption_report' %} active{% endif %}">
                     <i class="fas fa-chart-pie"></i><span>گزارش مصرف</span>
                 </a>
                 <a href="{% url 'reconciliation_dashboard' cafe_code=cafe_code %}" class="nav-item{% if request.resolver_match.url_name == 'reconciliation_dashboard' %} active{% endif %}">
                     <i class="fas fa-scale-balanced"></i><span>کنترل مصرف و هدررفت</span>
                 </a>
-                <div class="nav-section-title">حواله‌های انبار</div>
-                <a href="{% url 'voucher_list' cafe_code=cafe_code %}" class="nav-item{% if request.resolver_match.url_name == 'voucher_list' or request.resolver_match.url_name == 'voucher_detail' or request.resolver_match.url_name == 'voucher_edit' or request.resolver_match.url_name == 'voucher_approve' or request.resolver_match.url_name == 'voucher_reverse' %} active{% endif %}">
-                    <i class="fas fa-file-invoice"></i><span>لیست حواله‌ها</span>
-                </a>
-                <a href="{% url 'voucher_create' cafe_code=cafe_code voucher_type='receipt' %}" class="nav-item{% if request.resolver_match.url_name == 'voucher_create' %} active{% endif %}">
-                    <i class="fas fa-plus"></i><span>ثبت حواله</span>
-                </a>
-                <div class="nav-section-title">اموال و اثاثیه</div>
                 <a href="{% url 'assets_dashboard' cafe_code=cafe_code %}" class="nav-item{% if request.resolver_match.url_name == 'assets_dashboard' %} active{% endif %}">
                     <i class="fas fa-couch"></i><span>اموال و اثاثیه</span>
                 </a>

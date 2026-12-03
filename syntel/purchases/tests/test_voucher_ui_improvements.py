@@ -229,3 +229,20 @@ class VoucherListUXTests(VoucherUIBaseline):
         html = r.content.decode('utf-8')
         self.assertIn('class="filter-more" open', html)
         self.assertIn('active-dot', html)
+
+    def test_product_filter_is_searchable_autocomplete(self):
+        r = self.client.get(self._url('voucher_list'))
+        self.assertEqual(r.status_code, 200)
+        html = r.content.decode('utf-8')
+        self.assertIn('id="filter_product_name"', html)
+        self.assertIn('name="product" id="filter_product_id"', html)
+        self.assertIn('class="prod-ac-drop"', html)
+        self.assertNotIn('<select name="product"', html)
+        self.assertIn(f'id: {self.product.id}, name: "{self.product.name}"', html)
+
+        # با انتخاب محصول، نام محصول در باکس تایپی نمایش داده می‌شود
+        r_sel = self.client.get(self._url('voucher_list'), {'product': self.product.id})
+        self.assertEqual(r_sel.status_code, 200)
+        html_sel = r_sel.content.decode('utf-8')
+        self.assertIn(f'value="{self.product.name}"', html_sel)
+        self.assertIn(f'name="product" id="filter_product_id" value="{self.product.id}"', html_sel)

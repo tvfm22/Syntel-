@@ -43,6 +43,12 @@
     .spinner.show { display: block; }
     .toast-container { position: fixed; bottom: 1.5rem; left: 1.5rem; z-index: 2200; display: flex; flex-direction: column; gap: 0.5rem; }
     .toast { background: var(--bg-card, #FFFFFF); border: 1px solid var(--border-default, #E2E8F0); border-radius: 12px; box-shadow: 0 12px 30px rgba(15,23,42,0.12); padding: 0.8rem 1.15rem; display: flex; align-items: center; gap: 0.65rem; font-size: 0.84rem; font-weight: 600; border-inline-start: 4px solid var(--ui-ok, #047857); }
+    .ic-prod-name { font-weight: 700; color: var(--text-primary, #0F172A); line-height: 1.4; }
+    .ic-prod-meta { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; margin-top: 0.25rem; font-size: 0.72rem; color: var(--text-muted, #94A3B8); }
+    .ic-sub-count { display: block; font-size: 0.7rem; font-weight: 500; color: var(--text-muted, #94A3B8); margin-top: 1px; }
+    .ic-mcard-input-row { display: flex; align-items: center; justify-content: space-between; gap: 0.65rem; padding-top: 0.65rem; border-top: 1px solid var(--border-light, #F1F5F9); margin-top: 0.65rem; }
+    .ic-mcard-input-row .qty-input { width: 120px; height: 42px; font-size: 1rem; }
+    .ic-hidden { display: none !important; }
     .toast.error { border-inline-start-color: var(--ui-danger, #DC2626); }
 </style>
 {% endblock %}
@@ -78,7 +84,7 @@
         </div>
         <div class="ui-metric-cell" id="lowStockCard">
             <span class="ui-metric-label">زیر نقطه سفارش</span>
-            <div class="ui-metric-val is-danger">{% for d in items_data %}{% if d.system_qty <= d.stock_item.min_quantity and d.stock_item.min_quantity > 0 %}{% if forloop.first %}1{% else %}{{ forloop.counter }}{% endif %}{% endif %}{% endfor %}</div>
+            <div class="ui-metric-val is-danger">{{ low_stock_count|default:0 }}<span class="ui-metric-unit">قلم</span></div>
         </div>
         <div class="ui-metric-cell">
             <span class="ui-metric-label">دارای مغایرت موجودی</span>
@@ -95,7 +101,78 @@
         </button>
     </div>
 
-    <section class="ui-table-card">
+    <div class="ui-controls-card">
+        <div class="ui-controls-row">
+            <div class="ui-search" style="flex:1 1 220px; max-width:none;">
+                <i class="fas fa-search"></i>
+                <input type="text" id="icSearch" class="ui-input" placeholder="جستجوی نام کالا در انبارگردانی..." oninput="filterInventoryItems()" autocomplete="off">
+            </div>
+            {% if categories %}
+            <select id="icCategoryFilter" class="ui-select" onchange="filterInventoryItems()" aria-label="فیلتر دسته‌بندی">
+                <option value="">همه دسته‌بندی‌ها</option>
+                {% for cat in categories %}
+                <option value="{{ cat }}">{{ cat }}</option>
+                {% endfor %}
+            </select>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- نمای موبایل انبارگردانی -->
+    <div class="ui-mobile-list" id="icMobileList">
+        {% for d in items_data %}
+        <article class="ui-mcard ic-filterable"
+                 id="mcard-{{ d.stock_item.id }}"
+                 data-name="{{ d.stock_item.product.name|lower }}"
+                 data-category="{% if d.stock_item.product.category %}{{ d.stock_item.product.category.name }}{% endif %}">
+            <div class="ui-mcard-head">
+                <div style="min-width:0;">
+                    <div class="ui-mcard-title">{{ d.stock_item.product.name }}</div>
+                    <div class="ui-mcard-sub">
+                        {% if d.stock_item.product.category %}{{ d.stock_item.product.category.name }}{% else %}بدون دسته‌بندی{% endif %}
+                        {% if d.stock_item.unit %} · {{ d.stock_item.unit.name }}{% endif %}
+                    </div>
+                </div>
+                <span id="mdiff-{{ d.stock_item.id }}"><span class="diff-badge diff-zero">—</span></span>
+            </div>
+            <div class="ui-mcard-grid">
+                <div class="ui-mcard-kv">
+                    <span class="ui-mcard-k">موجودی سیستم</span>
+                    <span class="ui-mcard-v num-system"><span dir="ltr">{{ d.system_qty|qty_comma }}</span> {% if d.stock_item.unit %}{{ d.stock_item.unit.name }}{% endif %}</span>
+                </div>
+                <div class="ui-mcard-kv">
+                    <span class="ui-mcard-k">ورود / خروج</span>
+                    <span class="ui-mcard-v ui-num">
+                        <span class="num-in">+{{ d.in_total|qty_comma }}</span> / <span class="num-out">-{{ d.out_total|qty_comma }}</span>
+                    </span>
+                </div>
+            </div>
+            <div class="ic-mcard-input-row">
+                <label for="minput-{{ d.stock_item.id }}" style="font-size:0.8rem;font-weight:700;color:var(--text-primary);margin:0;">
+                    موجودی فیزیکی:
+                </label>
+                <div style="display:flex;align-items:center;gap:0.45rem;">
+                    <input type="number"
+                           class="qty-input qty-input-mobile"
+                           id="minput-{{ d.stock_item.id }}"
+                           data-stock-item="{{ d.stock_item.id }}"
+                           data-system="{{ d.system_qty }}"
+                           min="0" step="0.01"
+                           placeholder="شمارش..."
+                           oninput="onInputChange(this)"
+                           onchange="onInputChange(this)">
+                    <button type="button" class="ui-row-action"
+                            onclick="openHistory({{ d.stock_item.id }}, '{{ d.stock_item.product.name|escapejs }}')"
+                            title="مشاهده سوابق" aria-label="مشاهده سوابق">
+                        <i class="fas fa-history"></i>
+                    </button>
+                </div>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+
+    <section class="ui-table-card ui-desktop-table">
         <div class="ui-card-head">
             <h2 class="ui-card-title">
                 <i class="fas fa-table"></i> لیست کالاهای انبار
@@ -113,51 +190,49 @@
             <table class="ui-table ic-table">
                 <thead>
                     <tr>
-                        <th rowspan="2">#</th>
-                        <th rowspan="2">نام کالا</th>
-                        <th rowspan="2">دسته‌بندی</th>
-                        <th rowspan="2">واحد</th>
-                        <th colspan="2" class="th-group-green" style="text-align:center;">حواله ورود</th>
-                        <th colspan="2" class="th-group-red" style="text-align:center;">حواله خروج</th>
-                        <th class="th-group" style="text-align:center;">موجودی اولیه</th>
+                        <th style="width:42px">#</th>
+                        <th style="min-width:210px">نام کالا و دسته‌بندی</th>
+                        <th class="th-group-green" style="text-align:center;">ورود</th>
+                        <th class="th-group-red" style="text-align:center;">خروج</th>
+                        <th class="th-group" style="text-align:center;">اولیه</th>
                         <th class="th-group" style="text-align:center;">موجودی سیستم</th>
-                        <th rowspan="2" style="text-align:center;min-width:140px">موجودی فیزیکی <span style="color:var(--ui-danger)">*</span></th>
-                        <th rowspan="2" style="text-align:center">مغایرت</th>
-                        <th rowspan="2" style="text-align:center">سوابق</th>
-                    </tr>
-                    <tr>
-                        <th class="th-group-green" style="text-align:center;">تعداد</th>
-                        <th class="th-group-green" style="text-align:center;">جمع مقدار</th>
-                        <th class="th-group-red" style="text-align:center;">تعداد</th>
-                        <th class="th-group-red" style="text-align:center;">جمع مقدار</th>
-                        <th class="th-group" style="text-align:center;"></th>
-                        <th class="th-group" style="text-align:center;"></th>
+                        <th style="text-align:center;min-width:125px">موجودی فیزیکی <span style="color:var(--ui-danger)">*</span></th>
+                        <th style="text-align:center">مغایرت</th>
+                        <th style="text-align:center">سوابق</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for d in items_data %}
-                    <tr id="tr-{{ d.stock_item.id }}" data-system="{{ d.system_qty }}">
+                    <tr id="tr-{{ d.stock_item.id }}"
+                        class="ic-filterable"
+                        data-system="{{ d.system_qty }}"
+                        data-name="{{ d.stock_item.product.name|lower }}"
+                        data-category="{% if d.stock_item.product.category %}{{ d.stock_item.product.category.name }}{% endif %}">
                         <td class="ui-num" style="color:var(--text-muted);font-size:0.78rem">{{ forloop.counter }}</td>
-                        <td><span style="font-weight:700;color:var(--text-primary)">{{ d.stock_item.product.name }}</span></td>
                         <td>
-                            {% if d.stock_item.product.category %}
-                            <span class="ui-pill is-accent">{{ d.stock_item.product.category.name }}</span>
-                            {% else %}<span class="ui-pill is-muted">—</span>{% endif %}
+                            <div class="ic-prod-name">{{ d.stock_item.product.name }}</div>
+                            <div class="ic-prod-meta">
+                                {% if d.stock_item.product.category %}
+                                <span>{{ d.stock_item.product.category.name }}</span>
+                                {% endif %}
+                                {% if d.stock_item.unit %}
+                                <span class="ui-pill is-ok" style="padding:0.05rem 0.45rem;font-size:0.68rem;">{{ d.stock_item.unit.name }}</span>
+                                {% endif %}
+                            </div>
                         </td>
-                        <td>
-                            {% if d.stock_item.unit %}
-                            <span class="ui-pill is-ok">{{ d.stock_item.unit.name }}</span>
-                            {% else %}<span class="ui-pill is-muted">—</span>{% endif %}
+                        <td class="num-cell num-in">
+                            {{ d.in_total|qty_comma }}
+                            <span class="ic-sub-count">{{ d.in_count|qty_comma }} سند</span>
                         </td>
-                        <td class="num-cell num-in">{{ d.in_count|qty_comma }}</td>
-                        <td class="num-cell num-in">{{ d.in_total|qty_comma }}</td>
-                        <td class="num-cell num-out">{{ d.out_count|qty_comma }}</td>
-                        <td class="num-cell num-out">{{ d.out_total|qty_comma }}</td>
+                        <td class="num-cell num-out">
+                            {{ d.out_total|qty_comma }}
+                            <span class="ic-sub-count">{{ d.out_count|qty_comma }} سند</span>
+                        </td>
                         <td class="num-cell num-initial">{{ d.initial_qty|qty_comma }}</td>
                         <td class="num-cell num-system"><span dir="ltr" style="display:inline-block">{{ d.system_qty|qty_comma }}</span></td>
                         <td style="text-align:center">
                             <input type="number"
-                                   class="qty-input"
+                                   class="qty-input qty-input-desktop"
                                    id="input-{{ d.stock_item.id }}"
                                    data-stock-item="{{ d.stock_item.id }}"
                                    data-system="{{ d.system_qty }}"
@@ -217,40 +292,61 @@ const CSRF_TOKEN = document.querySelector('[name=csrfmiddlewaretoken]').value;
 const WAREHOUSE_ID = {{ warehouse.id }};
 const CAFE_CODE = '{{ cafe_code }}';
 
+function filterInventoryItems() {
+    const q = (document.getElementById('icSearch')?.value || '').trim().toLowerCase();
+    const cat = document.getElementById('icCategoryFilter')?.value || '';
+    document.querySelectorAll('.ic-filterable').forEach(el => {
+        const name = (el.dataset.name || '').toLowerCase();
+        const itemCat = el.dataset.category || '';
+        const matchQ = !q || name.includes(q) || itemCat.toLowerCase().includes(q);
+        const matchCat = !cat || itemCat === cat;
+        el.classList.toggle('ic-hidden', !(matchQ && matchCat));
+    });
+}
+
 function onInputChange(input) {
     const systemQty = parseFloat(input.dataset.system || 0);
     const physicalQty = input.value !== '' ? parseFloat(input.value) : null;
     const stockItemId = input.dataset.stockItem;
-    const diffEl = document.getElementById(`diff-${stockItemId}`);
-    const row = document.getElementById(`tr-${stockItemId}`);
+    const desktopInp = document.getElementById(`input-${stockItemId}`);
+    const mobileInp = document.getElementById(`minput-${stockItemId}`);
+    if (desktopInp && desktopInp !== input) desktopInp.value = input.value;
+    if (mobileInp && mobileInp !== input) mobileInp.value = input.value;
 
+    const diffEl = document.getElementById(`diff-${stockItemId}`);
+    const mdiffEl = document.getElementById(`mdiff-${stockItemId}`);
+    const row = document.getElementById(`tr-${stockItemId}`);
+    const syncedInputs = [desktopInp, mobileInp].filter(Boolean);
+
+    let badgeHtml = '<span class="diff-badge diff-zero">—</span>';
     if (physicalQty === null || input.value === '') {
-        input.classList.remove('filled','diff-positive','diff-negative');
-        diffEl.innerHTML = '<span class="diff-badge diff-zero">—</span>';
-        row.classList.remove('changed');
+        syncedInputs.forEach(el => el.classList.remove('filled', 'diff-positive', 'diff-negative'));
+        if (row) row.classList.remove('changed');
     } else {
-        input.classList.add('filled');
+        syncedInputs.forEach(el => el.classList.add('filled'));
         const diff = physicalQty - systemQty;
         if (diff > 0) {
-            diffEl.innerHTML = `<span class="diff-badge diff-pos">+${diff.toLocaleString('en-US')}</span>`;
-            input.classList.add('diff-positive');
-            input.classList.remove('diff-negative');
+            badgeHtml = `<span class="diff-badge diff-pos">+${diff.toLocaleString('en-US')}</span>`;
+            syncedInputs.forEach(el => { el.classList.add('diff-positive'); el.classList.remove('diff-negative'); });
         } else if (diff < 0) {
-            diffEl.innerHTML = `<span class="diff-badge diff-neg">${diff.toLocaleString('en-US')}</span>`;
-            input.classList.add('diff-negative');
-            input.classList.remove('diff-positive');
+            badgeHtml = `<span class="diff-badge diff-neg">${diff.toLocaleString('en-US')}</span>`;
+            syncedInputs.forEach(el => { el.classList.add('diff-negative'); el.classList.remove('diff-positive'); });
         } else {
-            diffEl.innerHTML = '<span class="diff-badge diff-zero">0</span>';
-            input.classList.remove('diff-positive','diff-negative');
+            badgeHtml = '<span class="diff-badge diff-zero">0</span>';
+            syncedInputs.forEach(el => el.classList.remove('diff-positive', 'diff-negative'));
         }
-        if (diff !== 0) row.classList.add('changed');
-        else row.classList.remove('changed');
+        if (row) {
+            if (diff !== 0) row.classList.add('changed');
+            else row.classList.remove('changed');
+        }
     }
+    if (diffEl) diffEl.innerHTML = badgeHtml;
+    if (mdiffEl) mdiffEl.innerHTML = badgeHtml;
     updateStats();
 }
 
 function updateStats() {
-    const inputs = document.querySelectorAll('.qty-input');
+    const inputs = document.querySelectorAll('.qty-input-desktop');
     let filled = 0, changed = 0;
     inputs.forEach(inp => {
         if (inp.value !== '') {
@@ -266,7 +362,7 @@ function updateStats() {
 }
 
 function fillAllWithSystem() {
-    document.querySelectorAll('.qty-input').forEach(inp => {
+    document.querySelectorAll('.qty-input-desktop').forEach(inp => {
         const sys = parseFloat(inp.dataset.system || 0);
         inp.value = sys < 0 ? '0' : inp.dataset.system;
         onInputChange(inp);
@@ -274,14 +370,14 @@ function fillAllWithSystem() {
 }
 
 function clearAllInputs() {
-    document.querySelectorAll('.qty-input').forEach(inp => {
+    document.querySelectorAll('.qty-input-desktop').forEach(inp => {
         inp.value = '';
         onInputChange(inp);
     });
 }
 
 async function submitInventory() {
-    const inputs = document.querySelectorAll('.qty-input');
+    const inputs = document.querySelectorAll('.qty-input-desktop');
     const items = [];
     inputs.forEach(inp => {
         if (inp.value !== '') {

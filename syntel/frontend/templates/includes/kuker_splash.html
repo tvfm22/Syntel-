@@ -1,0 +1,108 @@
+{% load static %}
+<style>
+    @font-face {
+        font-family: 'Plus Jakarta Sans';
+        src: url("{% static 'fonts/brand/PlusJakartaSans-ExtraBold.woff2' %}") format('woff2');
+        font-weight: 800;
+        font-style: normal;
+        font-display: swap;
+    }
+    .kuker-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        background: #F4F6FB;
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1.25rem;
+        opacity: 1;
+        transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1), visibility 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .kuker-splash.is-visible {
+        display: flex;
+    }
+    .kuker-splash.is-done {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+    }
+    .kuker-splash-brand {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.65rem;
+        direction: ltr;
+    }
+    .kuker-splash-wordmark {
+        font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        font-size: 2rem;
+        font-weight: 800;
+        letter-spacing: -0.04em;
+        color: #0F172A;
+        line-height: 1;
+    }
+    .kuker-splash-bar {
+        width: 112px;
+        height: 3px;
+        border-radius: 99px;
+        background: #E2E8F0;
+        overflow: hidden;
+        position: relative;
+    }
+    .kuker-splash-bar::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        width: 48%;
+        border-radius: 99px;
+        background: #7C3AED;
+        animation: kukerSplashSlide 900ms cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+    @keyframes kukerSplashSlide {
+        0% { transform: translateX(-110%); }
+        100% { transform: translateX(230%); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .kuker-splash { transition: none; }
+        .kuker-splash-bar::after { animation: none; width: 60%; transform: translateX(35%); }
+    }
+</style>
+<div class="kuker-splash" id="kukerSplash" role="status" aria-label="در حال بارگذاری Kuker">
+    <div class="kuker-splash-brand" aria-hidden="true">
+        <svg width="42" height="42" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="5" y="5" width="6" height="26" rx="3" fill="#0F172A"/>
+            <path d="M27 8L16 18" stroke="#7C3AED" stroke-width="6" stroke-linecap="round"/>
+            <path d="M22.2 23.2L27 28" stroke="#0F172A" stroke-width="6" stroke-linecap="round"/>
+        </svg>
+        <span class="kuker-splash-wordmark">Kuker</span>
+    </div>
+    <div class="kuker-splash-bar" aria-hidden="true"></div>
+</div>
+<script>
+(function () {
+    var el = document.getElementById('kukerSplash');
+    if (!el) return;
+    var isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+    var booted = false;
+    try { booted = sessionStorage.getItem('kuker_booted') === '1'; } catch (e) {}
+    if (!booted || (isStandalone && !booted)) {
+        el.classList.add('is-visible');
+        try { sessionStorage.setItem('kuker_booted', '1'); } catch (e) {}
+        var hidden = false;
+        function hideSplash() {
+            if (hidden) return;
+            hidden = true;
+            el.classList.add('is-done');
+            setTimeout(function () {
+                if (el && el.parentNode) el.parentNode.removeChild(el);
+            }, 260);
+        }
+        window.addEventListener('load', function () { setTimeout(hideSplash, 140); }, { once: true });
+        setTimeout(hideSplash, 900);
+    } else {
+        if (el.parentNode) el.parentNode.removeChild(el);
+    }
+})();
+</script>

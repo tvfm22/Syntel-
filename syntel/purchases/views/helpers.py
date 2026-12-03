@@ -19,6 +19,7 @@ from django.http import HttpResponseForbidden
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.shortcuts import redirect
+from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
@@ -288,7 +289,12 @@ def role_required(roles):
                                 {'error': 'شما مجاز به انجام این عملیات نیستید.'},
                                 status=403,
                             )
-                        return HttpResponseForbidden('شما مجاز به دسترسی به این صفحه نیستید.')
+                        return render(
+                            request,
+                            '403.html',
+                            {'error_message': 'شما مجاز به دسترسی به این صفحه نیستید.'},
+                            status=403,
+                        )
 
             return view_func(request, *args, **kwargs)
 

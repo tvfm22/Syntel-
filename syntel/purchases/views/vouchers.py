@@ -348,13 +348,22 @@ def voucher_list(request: HttpRequest) -> HttpResponse:
     paginator = Paginator(vouchers, 30)
     page_obj = paginator.get_page(request.GET.get('page'))
 
+    products = Product.objects.filter(cafe=cafe, is_active=True).order_by('name')
+    selected_product_name = ''
+    if f['product'] and str(f['product']).strip().isdigit():
+        selected_product_name = (
+            Product.objects.filter(cafe=cafe, id=int(f['product']))
+            .values_list('name', flat=True).first() or ''
+        )
+
     return render(request, 'stock/voucher_list.html', {
         'page_obj': page_obj,
         'warehouses': Warehouse.objects.filter(cafe=cafe),
         'departments': Department.objects.filter(cafe=cafe).order_by('name'),
         'creators': (User.objects.filter(created_warehouse_vouchers__cafe=cafe)
                      .distinct().order_by('username')),
-        'products': Product.objects.filter(cafe=cafe, is_active=True).order_by('name'),
+        'products': products,
+        'selected_product_name': selected_product_name,
         'voucher_types': VOUCHER_TYPE_LABELS,
         'statuses': VOUCHER_STATUS_LABELS,
         'f': f,
@@ -556,7 +565,18 @@ def voucher_create(request: HttpRequest, voucher_type: str) -> HttpResponse:
             messages.success(request, f'حوالهٔ {voucher.voucher_number} نهایی‌سازی شد و اثر آن روی موجودی اعمال شد.')
         return redirect('voucher_detail', cafe_code=cafe.code, voucher_id=voucher.id)
 
-    return _render_voucher_form(request, cafe, voucher_type, None)
+    preselected_wh = None
+    wh_param = request.GET.get('warehouse', '').strip()
+    if wh_param.isdigit():
+        preselected_wh = Warehouse.objects.filter(cafe=cafe, id=int(wh_param), is_active=True).first()
+    extra_ctx = {}
+    if preselected_wh:
+        wh_fields = VOUCHER_WAREHOUSE_FIELDS.get(voucher_type, [])
+        if 'destination' in wh_fields and 'source' not in wh_fields:
+            extra_ctx['form_dest_wh'] = preselected_wh
+        elif 'source' in wh_fields:
+            extra_ctx['form_source_wh'] = preselected_wh
+    return _render_voucher_form(request, cafe, voucher_type, preselected_wh, extra_ctx or None)
 
 
 @custom_login_required

@@ -466,10 +466,22 @@ def warehouse_inventory_check(request: HttpRequest, warehouse_id: int) -> HttpRe
         for si in stock_items
     ]
 
+    low_stock_count = sum(
+        1 for d in items_data
+        if d['stock_item'].min_quantity > 0 and d['system_qty'] <= d['stock_item'].min_quantity
+    )
+    categories = sorted({
+        d['stock_item'].product.category.name
+        for d in items_data
+        if d['stock_item'].product and d['stock_item'].product.category
+    })
+
     return render(request, 'stock/inventory_check.html', {
-        'warehouse':  warehouse,
-        'items_data': items_data,
-        'cafe_code':  cafe.code if cafe else '',
+        'warehouse':       warehouse,
+        'items_data':      items_data,
+        'low_stock_count': low_stock_count,
+        'categories':      categories,
+        'cafe_code':       cafe.code if cafe else '',
     })
 
 
@@ -700,7 +712,10 @@ def stock_movements(request: HttpRequest) -> HttpResponse:
     if date_to:
         txs = txs.filter(created_at__date__lte=date_to)
     if f['search']:
-        txs = txs.filter(voucher__voucher_number__icontains=f['search'])
+        txs = txs.filter(
+            Q(voucher__voucher_number__icontains=f['search'])
+            | Q(stock_item__product__name__icontains=f['search'])
+        )
 
     txs = txs.order_by('-created_at')
     paginator = Paginator(txs, 50)

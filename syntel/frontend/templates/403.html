@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+
+{% block title %}عدم دسترسی - Kuker{% endblock %}
+{% block mobile_title %}عدم دسترسی{% endblock %}
+
+{% block content %}
+<div class="ui-page is-narrow" style="padding-top: 2.5rem;">
+    <section class="ui-card" style="text-align: center; padding: 2.5rem 1.5rem;">
+        <div style="width: 64px; height: 64px; margin: 0 auto 1.1rem; border-radius: 18px; background: var(--ui-danger-bg, #FEF2F2); border: 1px solid var(--ui-danger-border, #FECACA); color: var(--ui-danger, #DC2626); display: flex; align-items: center; justify-content: center; font-size: 1.65rem;">
+            <i class="fas fa-lock" aria-hidden="true"></i>
+        </div>
+        <h1 class="ui-title" style="justify-content: center; margin-bottom: 0.5rem;">عدم دسترسی به این صفحه</h1>
+        <p style="color: var(--text-secondary, #64748B); font-size: 0.9rem; max-width: 420px; margin: 0 auto 1.5rem; line-height: 1.7;">
+            {{ error_message|default:"شما مجاز به دسترسی به این صفحه نیستید." }}
+        </p>
+        <div style="display: flex; align-items: center; justify-content: center; gap: 0.65rem; flex-wrap: wrap;">
+            <button type="button" class="ui-btn ui-btn-ghost" onclick="history.length > 1 ? history.back() : window.location.href='/'">
+                <i class="fas fa-arrow-right" aria-hidden="true"></i> بازگشت
+            </button>
+            {% if cafe_code %}
+                {% if user.role == 'warehouse' %}
+                <a href="{% url 'warehouse_officer_dashboard' cafe_code=cafe_code %}" class="ui-btn ui-btn-primary">
+                    <i class="fas fa-home" aria-hidden="true"></i> داشبورد انبار
+                </a>
+                {% elif user.role == 'purchasing' %}
+                <a href="{% url 'purchase_officer_dashboard' cafe_code=cafe_code %}" class="ui-btn ui-btn-primary">
+                    <i class="fas fa-home" aria-hidden="true"></i> داشبورد خرید
+                </a>
+                {% else %}
+                <a href="{% url 'dashboard' cafe_code=cafe_code %}" class="ui-btn ui-btn-primary">
+                    <i class="fas fa-home" aria-hidden="true"></i> صفحه اصلی
+                </a>
+                {% endif %}
+            {% else %}
+            <a href="/" class="ui-btn ui-btn-primary">
+                <i class="fas fa-home" aria-hidden="true"></i> صفحه اصلی
+            </a>
+            {% endif %}
+        </div>
+    </section>
+</div>
+{% endblock %}
