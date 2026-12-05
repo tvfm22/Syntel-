@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """تست داشبورد موبایل بدهی‌ها — اجرا با PYTHONIOENCODING=utf-8"""
 import sys, os
+from typing import Any
 sys.path.insert(0, 'D:/Syntel/syntel')
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'syntel.settings')
 import django
@@ -301,7 +302,7 @@ ok(d3.status == 'pending' and d3.remaining == 1000001,
 
 # پرداخت سوم: بقیه + رسید → باقی‌مانده دقیقاً ۱٬۰۰۰٬۰۰۰ → بدهی بسته می‌شود؛ هر سه پرداخت در لیست پرداخت‌ها می‌مانند
 photo_path = os.path.join(os.path.dirname(__file__), 'test_receipt.jpg')
-p3_data = {'paid_amount': '1'}
+p3_data: dict[str, Any] = {'paid_amount': '1'}
 if os.path.exists(photo_path):
     from django.core.files.uploadedfile import SimpleUploadedFile
     with open(photo_path, 'rb') as f:
@@ -312,6 +313,8 @@ ok(d3.status == 'paid' and d3.remaining == 1000000,
    'باقی‌مانده ۱٬۰۰۰٬۰۰۰ → بدهی بسته و از لیست بدهی‌ها حذف شد (باقی‌مانده ۱٬۰۰۰٬۰۰۰)')
 ok(d3.payments.count() == 3, 'هر سه پرداخت ردیف‌های جداگانه در لیست پرداخت‌ها هستند')
 p3 = d3.payments.order_by('-paid_at', '-id').first()
+if p3 is None:
+    raise ValueError("Expected 3rd DebtPayment to exist")
 if os.path.exists(photo_path):
     ok(bool(p3.payment_photo), 'رسید تصویر روی پرداخت ذخیره شد')
 

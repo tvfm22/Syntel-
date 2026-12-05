@@ -139,30 +139,6 @@ function toggleSidebar() {
         if (headerActions && headerActions.children.length > 0) {
             topBar.classList.add('has-header-actions');
         }
-
-        var titleEl = document.getElementById('mobileAppBarTitle');
-        if (titleEl) {
-            var rawTitle = (titleEl.textContent || '').trim();
-            if (rawTitle) {
-                titleEl.textContent = rawTitle;
-                topBar.classList.add('has-mobile-title');
-            } else if (hasBack) {
-                var fallback = '';
-                var heading = document.querySelector('.ui-title, .page-title');
-                if (heading) {
-                    var clone = heading.cloneNode(true);
-                    clone.querySelectorAll('i, svg, .ui-pill, .badge, .ui-chip').forEach(function(n) { n.remove(); });
-                    fallback = (clone.textContent || '').replace(/\s+/g, ' ').trim();
-                }
-                if (!fallback && document.title) {
-                    fallback = document.title.replace(/\s*[-–|]\s*(Kuker|کوکر).*$/i, '').trim();
-                }
-                if (fallback) {
-                    titleEl.textContent = fallback;
-                    topBar.classList.add('has-mobile-title');
-                }
-            }
-        }
     }
 
     function initSidebarSwipeToClose() {

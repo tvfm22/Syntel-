@@ -426,7 +426,7 @@ def _handle_catalog_form(request, cafe, instance: AssetCatalog | None = None):
         if not errors:
             dup_code = AssetCatalog.objects.filter(cafe=cafe, code=code)
             dup_name = AssetCatalog.objects.filter(cafe=cafe, name=name)
-            if is_edit:
+            if instance is not None:
                 dup_code = dup_code.exclude(pk=instance.pk)
                 dup_name = dup_name.exclude(pk=instance.pk)
             if dup_code.exists():
@@ -1020,14 +1020,15 @@ def asset_damage_report(request, department_id: int):
         unit = get_scoped_object_or_404(AssetUnit, request, pk=unit_id) if unit_id else None
 
         evidence_photo = None
+        photo_valid = True
         if request.FILES.get('evidence_photo'):
             try:
                 evidence_photo = compress_evidence_image(request.FILES['evidence_photo'])
             except AssetServiceError as exc:
                 messages.error(request, str(exc))
-                evidence_photo = False
+                photo_valid = False
 
-        if evidence_photo is not False:
+        if photo_valid:
             try:
                 mv = report_damage_or_disposal(
                     cafe=cafe,

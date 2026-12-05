@@ -69,7 +69,7 @@ def _json_error(message: str, status: int = 400) -> JsonResponse:
 
 def _format_validation_error(exc: ValidationError) -> str:
     if hasattr(exc, 'message_dict') and exc.message_dict:
-        parts = []
+        parts: list[str] = []
         for msgs in exc.message_dict.values():
             parts.extend(str(m) for m in msgs)
         if parts:
@@ -764,11 +764,11 @@ def reconciliation_section_counts_api(request, period_id: int):
                 'id': c.id,
                 'phase': c.phase,
                 'department_id': c.department_id,
-                'department_name': c.department.name if c.department_id else '',
+                'department_name': c.department.name if c.department is not None else '',
                 'kind': 'prep' if c.prep_item_id else 'raw',
                 'product_id': c.product_id,
                 'prep_item_id': c.prep_item_id,
-                'item_name': c.prep_item.name if c.prep_item_id else (c.product.name if c.product_id else ''),
+                'item_name': c.prep_item.name if c.prep_item is not None else (c.product.name if c.product is not None else ''),
                 'quantity': float(c.quantity),
                 'unit': c.unit,
                 'source': c.source,
@@ -974,7 +974,9 @@ def reconciliation_warehouse_counts_api(request, period_id: int):
                     'use_physical_count': bool(m.use_physical_count),
                     'adjustment_voucher_id': m.adjustment_voucher_id if _is_active_adj(m) else None,
                     'adjustment_voucher_number': (
-                        m.adjustment_voucher.voucher_number if _is_active_adj(m) else None
+                        m.adjustment_voucher.voucher_number
+                        if (_is_active_adj(m) and m.adjustment_voucher is not None)
+                        else None
                     ),
                 }
                 for m in modes_qs
@@ -984,9 +986,9 @@ def reconciliation_warehouse_counts_api(request, period_id: int):
                     'id': c.id,
                     'phase': c.phase,
                     'warehouse_id': c.warehouse_id,
-                    'warehouse_name': c.warehouse.name if c.warehouse_id else '',
+                    'warehouse_name': c.warehouse.name if c.warehouse is not None else '',
                     'product_id': c.product_id,
-                    'product_name': c.product.name if c.product_id else '',
+                    'product_name': c.product.name if c.product is not None else '',
                     'quantity': float(c.quantity),
                     'unit': c.unit,
                     'source': c.source,

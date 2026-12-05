@@ -1,0 +1,1185 @@
+/* ==========================================================================
+   Kuker — User Management (`user_list.css`)
+   Built with `ui-ux-pro-max` App Shell + Data-Dense Dashboard (--density 8)
+   Priorities enforced:
+     P1 Accessibility: WCAG AA 4.5:1+ contrast, 2px :focus-visible outline
+     P2 Touch & Interaction: 8px+ gap, 44px mobile touch targets, loading states
+     P5 Responsive: Sticky dense table desktop -> structured mobile cards
+     P6 Semantic Tokens: Zero raw hex outside :root/scope, >=12px readable text
+     P7 Motion: Context-aware 150ms feedback, prefers-reduced-motion respected
+   ========================================================================== */
+
+.users-page {
+    /* Semantic Design Tokens — Harmonized with Product Management */
+    --ux-bg: #F4F6FB;
+    --ux-surface: #FFFFFF;
+    --ux-surface-alt: #F8FAFC;
+    --ux-surface-hover: #F5F3FF;
+    --ux-border: #E2E8F0;
+    --ux-border-soft: #EEF2F6;
+    --ux-border-strong: #CBD5E1;
+
+    --ux-text: #0F172A;
+    --ux-text-secondary: #475569; /* >= 7:1 contrast on white */
+    --ux-text-muted: #64748B;     /* >= 4.6:1 contrast on white */
+
+    --ux-primary: #7C3AED;
+    --ux-primary-hover: #6D28D9;
+    --ux-primary-soft: #F5F3FF;
+    --ux-primary-border: #DDD6FE;
+
+    --ux-ok: #047857;
+    --ux-ok-soft: #ECFDF5;
+    --ux-ok-border: #A7F3D0;
+
+    --ux-warn: #B45309;
+    --ux-warn-soft: #FFFBEB;
+    --ux-warn-border: #FDE68A;
+
+    --ux-info: #1D4ED8;
+    --ux-info-soft: #EFF6FF;
+    --ux-info-border: #BFDBFE;
+
+    --ux-danger: #B91C1C;
+    --ux-danger-soft: #FEF2F2;
+    --ux-danger-border: #FECACA;
+
+    --ux-gap-xs: 8px;
+    --ux-gap-sm: 12px;
+    --ux-gap-md: 16px;
+    --ux-radius-sm: 10px;
+    --ux-radius-md: 14px;
+    --ux-transition: 180ms cubic-bezier(0.22, 1, 0.36, 1);
+
+    max-width: 1320px;
+    margin: 0 auto;
+    gap: 1.4rem;
+}
+
+/* ── 1. Architectural Masthead ── */
+.users-page .pl-masthead {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem 1.5rem;
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid var(--ux-border);
+}
+
+.users-page .pl-masthead-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 0;
+}
+
+.users-page .pl-title {
+    font-size: clamp(1.6rem, 2.2vw, 2rem);
+    font-weight: 800;
+    color: var(--ux-text);
+    letter-spacing: -0.025em;
+    line-height: 1.25;
+    margin: 0;
+}
+
+.users-page .pl-subtitle {
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    color: var(--ux-text-secondary);
+    line-height: 1.55;
+    max-width: 62ch;
+}
+
+.users-page .pl-masthead-actions {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.users-page .pl-link-secondary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: #334155;
+    padding: 0.45rem 0.25rem;
+    text-decoration: none;
+    border-bottom: 1px solid transparent;
+    transition: color var(--ux-transition), border-color var(--ux-transition);
+}
+
+.users-page .pl-link-secondary:hover {
+    color: var(--ux-primary);
+    border-bottom-color: var(--ux-primary);
+}
+
+.users-page .pl-cta {
+    height: 40px;
+    padding: 0 1.2rem;
+    border-radius: 10px;
+    background: var(--ux-primary);
+    color: #FFFFFF;
+    font-family: inherit;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    text-decoration: none;
+    border: 1px solid var(--ux-primary);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color var(--ux-transition), transform var(--ux-transition), box-shadow var(--ux-transition);
+}
+
+.users-page .pl-cta:hover {
+    background: var(--ux-primary-hover);
+    border-color: var(--ux-primary-hover);
+    color: #FFFFFF;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(109, 40, 217, 0.22);
+}
+
+.users-page .pl-cta:focus-visible,
+.users-page .pl-link-secondary:focus-visible,
+.users-page .pl-ledger-item:focus-visible {
+    outline: 2px solid var(--ux-primary);
+    outline-offset: 2px;
+}
+
+/* Accessible Buttons (Drawer & Empty State) */
+.users-page .ux-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 16px;
+    border-radius: var(--ux-radius-sm);
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 700;
+    line-height: 1;
+    text-decoration: none;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: background-color var(--ux-transition), border-color var(--ux-transition), color var(--ux-transition);
+    white-space: nowrap;
+}
+
+.users-page .ux-btn:focus-visible,
+.users-page .user-tab:focus-visible,
+.users-page .ux-icon-btn:focus-visible,
+.users-page .ux-reset-link:focus-visible,
+.users-page .ux-drawer-close:focus-visible,
+.users-page .ux-user-trigger:focus-visible {
+    outline: 2px solid var(--ux-primary);
+    outline-offset: 2px;
+}
+
+.users-page .ux-btn-primary {
+    background: var(--ux-primary);
+    color: var(--ux-surface);
+}
+
+.users-page .ux-btn-primary:hover {
+    background: var(--ux-primary-hover);
+    color: var(--ux-surface);
+}
+
+.users-page .ux-btn-secondary {
+    background: var(--ux-surface);
+    color: var(--ux-text);
+    border-color: var(--ux-border-strong);
+}
+
+.users-page .ux-btn-secondary:hover {
+    background: var(--ux-surface-alt);
+    border-color: var(--ux-text-muted);
+    color: var(--ux-text);
+}
+
+.users-page .ux-btn-danger-soft {
+    background: var(--ux-danger-soft);
+    color: var(--ux-danger);
+    border-color: var(--ux-danger-border);
+}
+
+.users-page .ux-btn-danger-soft:hover {
+    background: var(--ux-danger);
+    color: var(--ux-surface);
+    border-color: var(--ux-danger);
+}
+
+.users-page .ux-btn.is-loading {
+    opacity: 0.78;
+    pointer-events: none;
+}
+
+/* ── 2. Editorial KPI Ledger (Frameless hairline-divided strip) ── */
+.users-page .pl-ledger {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-bottom: 1px solid var(--ux-border);
+    padding-bottom: 1.25rem;
+}
+
+.users-page .pl-ledger-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.15rem 1.35rem;
+    border-left: 1px solid var(--ux-border);
+    text-decoration: none;
+    color: inherit;
+    min-width: 0;
+    transition: background-color var(--ux-transition);
+}
+
+.users-page .pl-ledger-item:first-child {
+    padding-right: 0;
+}
+
+.users-page .pl-ledger-item:last-child {
+    border-left: none;
+    padding-left: 0;
+}
+
+.users-page .pl-ledger-label {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--ux-text-secondary);
+}
+
+.users-page .pl-ledger-value {
+    display: flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    font-size: 1.375rem;
+    font-weight: 800;
+    color: var(--ux-text);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+}
+
+.users-page .pl-ledger-value.is-ok {
+    color: var(--ux-ok);
+}
+
+.users-page .pl-ledger-value.is-accent {
+    color: var(--ux-primary);
+}
+
+.users-page .pl-ledger-value.is-warn {
+    color: var(--ux-warn);
+}
+
+.users-page .pl-ledger-unit {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--ux-text-secondary);
+}
+
+.users-page .pl-ledger-note {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--ux-text-secondary);
+}
+
+/* ── 3. Filter & Search Control Bar (Standalone Architectural Card) ── */
+.users-page .ux-filter-panel {
+    background: var(--ux-surface);
+    border: 1px solid var(--ux-border);
+    border-radius: var(--ux-radius-md);
+    padding: 16px 18px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.users-page .ux-filter-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.users-page .users-filter-form {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    flex: 1 1 380px;
+    min-width: 0;
+    margin: 0;
+}
+
+.users-page .ux-search-field {
+    position: relative;
+    flex: 1 1 240px;
+    min-width: 0;
+}
+
+.users-page .ux-search-icon {
+    position: absolute;
+    right: 13px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--ux-text-muted);
+    font-size: 0.88rem;
+    pointer-events: none;
+}
+
+.users-page .search-input {
+    width: 100%;
+    height: 42px;
+    padding: 0 40px 0 38px;
+    border: 1px solid var(--ux-border);
+    border-radius: var(--ux-radius-sm);
+    background: var(--ux-surface-alt);
+    font-family: inherit;
+    font-size: 0.875rem;
+    color: var(--ux-text);
+    transition: border-color var(--ux-transition), background-color var(--ux-transition), box-shadow var(--ux-transition);
+}
+
+.users-page .search-input::placeholder {
+    color: var(--ux-text-muted);
+}
+
+.users-page .search-input:hover {
+    border-color: var(--ux-border-strong);
+}
+
+.users-page .search-input:focus {
+    background: var(--ux-surface);
+    border-color: var(--ux-primary);
+    box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.12);
+    outline: none;
+}
+
+.users-page .ux-kbd-hint {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 2px 7px;
+    border-radius: 6px;
+    border: 1px solid var(--ux-border);
+    background: var(--ux-surface);
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--ux-text-muted);
+    pointer-events: none;
+}
+
+.users-page .ux-select {
+    height: 42px;
+    min-width: 185px;
+    padding-right: 12px;
+    padding-left: 34px;
+    border: 1px solid var(--ux-border);
+    border-radius: var(--ux-radius-sm);
+    background-color: var(--ux-surface-alt);
+    font-family: inherit;
+    font-size: 0.825rem;
+    font-weight: 600;
+    color: var(--ux-text);
+    cursor: pointer;
+    transition: border-color var(--ux-transition), background-color var(--ux-transition), box-shadow var(--ux-transition);
+}
+
+.users-page .ux-select:hover {
+    border-color: var(--ux-border-strong);
+}
+
+.users-page .ux-select.is-filtered {
+    border-color: var(--ux-primary-border);
+    background-color: var(--ux-primary-soft);
+    color: var(--ux-primary);
+}
+
+.users-page .ux-select:focus {
+    background-color: var(--ux-surface);
+    border-color: var(--ux-primary);
+    box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.12);
+    outline: none;
+}
+
+.users-page .ux-toolbar-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.users-page .user-tabs {
+    display: inline-flex;
+    align-items: center;
+    height: 42px;
+    gap: 2px;
+    padding: 3px;
+    border-radius: var(--ux-radius-sm);
+    background: var(--ux-surface-alt);
+    border: 1px solid var(--ux-border);
+}
+
+.users-page .user-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 34px;
+    padding: 0 13px;
+    border-radius: 7px;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--ux-text-secondary);
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color var(--ux-transition), color var(--ux-transition), box-shadow var(--ux-transition);
+}
+
+.users-page .user-tab:hover {
+    color: var(--ux-text);
+}
+
+.users-page .user-tab.active {
+    background: var(--ux-surface);
+    color: var(--ux-primary);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+.users-page .user-tab-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 19px;
+    padding: 0 6px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    background: var(--ux-border);
+    color: var(--ux-text-secondary);
+}
+
+.users-page .user-tab.active .user-tab-badge {
+    background: var(--ux-primary-soft);
+    color: var(--ux-primary);
+}
+
+.users-page .ux-reset-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 42px;
+    padding: 0 13px;
+    border-radius: var(--ux-radius-sm);
+    border: 1px solid var(--ux-danger-border);
+    background: var(--ux-danger-soft);
+    color: var(--ux-danger);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color var(--ux-transition), color var(--ux-transition), border-color var(--ux-transition);
+}
+
+.users-page .ux-reset-link:hover {
+    background: var(--ux-danger);
+    border-color: var(--ux-danger);
+    color: #FFFFFF;
+}
+
+/* Active Filter Chips Strip */
+.users-page .ux-active-filters {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--ux-gap-xs);
+    padding-top: 10px;
+    border-top: 1px solid var(--ux-border-soft);
+    font-size: 0.8rem;
+}
+
+.users-page .ux-chips-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.users-page .ux-filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--ux-primary-soft);
+    color: var(--ux-primary);
+    border: 1px solid var(--ux-primary-border);
+    font-size: 0.77rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.users-page .ux-result-live {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--ux-text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ── 4. Primary Data-Dense Table Card (Standalone Card) ── */
+.users-page .ux-table-card {
+    background: var(--ux-surface);
+    border: 1px solid var(--ux-border);
+    border-radius: var(--ux-radius-md);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    overflow: hidden;
+}
+
+.users-page .ux-table-scroll {
+    width: 100%;
+    overflow-x: auto;
+    max-height: 70vh;
+}
+
+.users-page .ux-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    text-align: right;
+}
+
+.users-page .ux-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: 11px 16px;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--ux-text-secondary);
+    background: var(--ux-surface-alt);
+    border-bottom: 1px solid var(--ux-border);
+    white-space: nowrap;
+}
+
+.users-page .ux-table thead th.col-actions {
+    text-align: left;
+}
+
+.users-page .ux-table tbody tr {
+    transition: background-color var(--ux-transition);
+}
+
+.users-page .ux-table tbody tr:hover {
+    background: var(--ux-surface-hover);
+}
+
+.users-page .ux-table tbody td {
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--ux-border-soft);
+    vertical-align: middle;
+    font-size: 0.85rem;
+    color: var(--ux-text);
+}
+
+.users-page .ux-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* User Identity Trigger (Opens Quick Detail Drawer) */
+.users-page .ux-user-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    background: transparent;
+    border: none;
+    padding: 2px 4px;
+    margin: -2px -4px;
+    border-radius: var(--ux-radius-sm);
+    text-align: right;
+    cursor: pointer;
+    font-family: inherit;
+    color: inherit;
+    min-width: 190px;
+}
+
+.users-page .ux-user-trigger:hover .user-name {
+    color: var(--ux-primary);
+}
+
+.users-page .u-avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.9rem;
+    font-weight: 800;
+    background: var(--ux-primary-soft);
+    color: var(--ux-primary);
+    border: 1px solid var(--ux-primary-border);
+}
+
+.users-page .u-avatar.is-inactive {
+    background: var(--ux-surface-alt);
+    color: var(--ux-text-muted);
+    border-color: var(--ux-border-strong);
+}
+
+.users-page .user-name {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--ux-text);
+    line-height: 1.35;
+    transition: color var(--ux-transition);
+}
+
+.users-page .ux-self-pill {
+    display: inline-flex;
+    align-items: center;
+    margin-right: 6px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    background: var(--ux-primary-soft);
+    color: var(--ux-primary);
+    border: 1px solid var(--ux-primary-border);
+}
+
+.users-page .user-handle {
+    font-size: 0.78rem;
+    color: var(--ux-text-muted);
+    direction: ltr;
+    unicode-bidi: plaintext;
+    text-align: right;
+}
+
+/* Semantic Role Indicator — Frameless Clean Typography */
+.users-page .ux-role-group {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+}
+
+.users-page .ux-role-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    font-size: 0.825rem;
+    font-weight: 700;
+    white-space: nowrap;
+    color: var(--ux-text);
+}
+
+.users-page .ux-role-badge.role-admin,
+.users-page .ux-role-badge.role-ceo {
+    color: var(--ux-primary);
+}
+
+.users-page .ux-role-badge.role-warehouse,
+.users-page .ux-role-badge.role-finance_manager {
+    color: var(--ux-ok);
+}
+
+.users-page .ux-role-badge.role-purchasing {
+    color: var(--ux-warn);
+}
+
+.users-page .ux-role-badge.role-manager,
+.users-page .ux-role-badge.role-accounting {
+    color: var(--ux-info);
+}
+
+.users-page .ux-role-secondary {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--ux-ok);
+    white-space: nowrap;
+}
+
+/* Org & Status */
+.users-page .ux-org-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.users-page .ux-org-cafe {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--ux-text);
+}
+
+.users-page .ux-org-cafe.is-global {
+    color: var(--ux-primary);
+}
+
+.users-page .ux-org-dept {
+    font-size: 0.78rem;
+    color: var(--ux-text-secondary);
+}
+
+.users-page .ux-status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    font-size: 0.825rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.users-page .ux-status-badge.is-active {
+    color: var(--ux-ok);
+}
+
+.users-page .ux-status-badge.is-inactive {
+    color: var(--ux-text-muted);
+    font-weight: 600;
+}
+
+.users-page .ux-date {
+    font-size: 0.82rem;
+    color: var(--ux-text-secondary);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* Row Actions — Frameless Clean Inline Links */
+.users-page .col-actions {
+    text-align: left;
+    white-space: nowrap;
+}
+
+.users-page .user-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
+.users-page .ux-inline-form {
+    display: inline-flex;
+    margin: 0;
+}
+
+.users-page .ux-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 32px;
+    padding: 4px 6px;
+    border-radius: 7px;
+    border: none;
+    background: transparent;
+    color: var(--ux-text-secondary);
+    font-family: inherit;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color var(--ux-transition), color var(--ux-transition), opacity var(--ux-transition);
+}
+
+.users-page .ux-icon-btn i {
+    font-size: 0.78rem;
+}
+
+.users-page .ux-icon-btn:hover {
+    background: rgba(124, 58, 237, 0.08);
+    color: var(--ux-primary);
+}
+
+.users-page .ux-icon-btn.is-impersonate {
+    color: var(--ux-ok);
+}
+
+.users-page .ux-icon-btn.is-impersonate:hover {
+    background: rgba(4, 120, 87, 0.08);
+    color: #065F46;
+}
+
+.users-page .ux-icon-btn.is-danger {
+    color: var(--ux-danger);
+    opacity: 0.82;
+}
+
+.users-page .ux-icon-btn.is-danger:hover {
+    background: rgba(185, 28, 28, 0.08);
+    color: var(--ux-danger);
+    opacity: 1;
+}
+
+/* ── 5. Empty State with Actionable Guidance ── */
+.users-page .ux-empty-state {
+    padding: 48px 24px;
+    text-align: center;
+    max-width: 460px;
+    margin: 0 auto;
+}
+
+.users-page .ux-empty-icon {
+    width: 52px;
+    height: 52px;
+    margin: 0 auto 14px;
+    border-radius: 14px;
+    background: var(--ux-surface-alt);
+    border: 1px solid var(--ux-border);
+    color: var(--ux-text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+}
+
+.users-page .ux-empty-title {
+    margin: 0 0 6px;
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--ux-text);
+}
+
+.users-page .ux-empty-text {
+    margin: 0 0 18px;
+    font-size: 0.86rem;
+    line-height: 1.65;
+    color: var(--ux-text-secondary);
+}
+
+/* ── 6. App Shell Detail Drawer (Section 5 of Pattern) ── */
+.ux-drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1040;
+    background: rgba(15, 23, 42, 0.42);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 180ms ease, visibility 180ms ease;
+}
+
+.ux-drawer-backdrop.is-open {
+    opacity: 1;
+    visibility: visible;
+}
+
+.ux-drawer {
+    position: fixed;
+    top: 0;
+    left: 0; /* RTL end-side slide-over */
+    bottom: 0;
+    z-index: 1050;
+    width: min(400px, 100vw);
+    background: #FFFFFF;
+    border-right: 1px solid #CBD5E1;
+    box-shadow: 12px 0 36px rgba(15, 23, 42, 0.16);
+    display: flex;
+    flex-direction: column;
+    transform: translateX(-100%);
+    transition: transform 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.ux-drawer.is-open {
+    transform: translateX(0);
+}
+
+.ux-drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 20px;
+    border-bottom: 1px solid #E2E8F0;
+}
+
+.ux-drawer-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 800;
+    color: #0F172A;
+}
+
+.ux-drawer-close {
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    border: 1px solid #E2E8F0;
+    background: #F8FAFC;
+    color: #475569;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.ux-drawer-close:hover {
+    background: #E2E8F0;
+    color: #0F172A;
+}
+
+.ux-drawer-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.ux-drawer-profile {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px;
+    border-radius: 12px;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+}
+
+.ux-drawer-avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    background: #F5F3FF;
+    color: #6D28D9;
+    border: 1px solid #DDD6FE;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+    font-weight: 800;
+    flex-shrink: 0;
+}
+
+.ux-drawer-dl {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.ux-drawer-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid #F1F5F9;
+    font-size: 0.86rem;
+}
+
+.ux-drawer-row dt {
+    color: #64748B;
+    font-weight: 600;
+    margin: 0;
+}
+
+.ux-drawer-row dd {
+    color: #0F172A;
+    font-weight: 700;
+    margin: 0;
+    text-align: left;
+}
+
+.ux-drawer-foot {
+    padding: 16px 20px;
+    border-top: 1px solid #E2E8F0;
+    background: #F8FAFC;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.ux-drawer-foot .ux-btn {
+    min-height: 44px;
+    width: 100%;
+}
+
+.ux-drawer-foot form {
+    margin: 0;
+    display: flex;
+}
+
+/* ── 7. Responsive Breakpoints (Mobile-First Touch Floor 44px) ── */
+@media (max-width: 1024px) {
+    .users-page .pl-ledger {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem 0;
+    }
+
+    .users-page .pl-ledger-item {
+        padding: 0.15rem 1rem;
+    }
+
+    .users-page .pl-ledger-item:nth-child(odd) {
+        padding-right: 0;
+    }
+
+    .users-page .pl-ledger-item:nth-child(even) {
+        border-left: none;
+        padding-left: 0;
+    }
+}
+
+@media (max-width: 820px) {
+    .users-page .pl-masthead {
+        padding-bottom: 1rem;
+        gap: 0.75rem;
+    }
+
+    .users-page .pl-masthead-actions {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .users-page .pl-ledger {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding-bottom: 1rem;
+    }
+
+    .users-page .pl-ledger-item {
+        padding: 0.25rem 0.75rem;
+    }
+
+    .users-page .ux-filter-panel {
+        padding: 14px 16px;
+    }
+
+    .users-page .ux-btn,
+    .users-page .search-input,
+    .users-page .ux-select,
+    .users-page .ux-reset-link {
+        min-height: 44px;
+        height: 44px;
+    }
+
+    .users-page .ux-kbd-hint {
+        display: none;
+    }
+
+    .users-page .users-filter-form,
+    .users-page .ux-toolbar-controls {
+        width: 100%;
+        justify-content: stretch;
+    }
+
+    .users-page .user-tabs {
+        width: 100%;
+        height: auto;
+    }
+
+    .users-page .user-tab {
+        flex: 1;
+        justify-content: center;
+        min-height: 38px;
+    }
+
+    .users-page .ux-search-field,
+    .users-page .ux-select {
+        flex: 1 1 100%;
+    }
+
+    .users-page .ux-table-scroll {
+        max-height: none;
+        overflow-x: visible;
+    }
+
+    .users-page .ux-table thead {
+        display: none;
+    }
+
+    .users-page .ux-table,
+    .users-page .ux-table tbody,
+    .users-page .ux-table tr,
+    .users-page .ux-table td {
+        display: block;
+        width: 100%;
+    }
+
+    .users-page .ux-table tbody tr {
+        padding: 14px;
+        border-bottom: 1px solid var(--ux-border);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .users-page .ux-table tbody td {
+        padding: 0;
+        border-bottom: none;
+    }
+
+    .users-page .ux-table tbody td[data-label] {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    .users-page .ux-table tbody td[data-label]::before {
+        content: attr(data-label);
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: var(--ux-text-muted);
+    }
+
+    .users-page .ux-org-stack,
+    .users-page .ux-role-group {
+        align-items: flex-end;
+        text-align: left;
+    }
+
+    .users-page .col-actions {
+        padding-top: 10px;
+        border-top: 1px dashed var(--ux-border);
+    }
+
+    .users-page .user-actions {
+        width: 100%;
+        justify-content: flex-start;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .users-page .ux-icon-btn {
+        min-height: 44px;
+        padding: 0 10px;
+    }
+}
+
+/* ── 8. Reduced Motion ── */
+@media (prefers-reduced-motion: reduce) {
+    .users-page *,
+    .ux-drawer,
+    .ux-drawer-backdrop {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
+}

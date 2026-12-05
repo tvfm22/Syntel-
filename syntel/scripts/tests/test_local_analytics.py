@@ -16,6 +16,8 @@ print("Testing Analytics API with 'local' cafe...")
 
 client = Client()
 user = User.objects.filter(is_active=True).first()
+if user is None:
+    raise ValueError("No active user found")
 client.force_login(user)
 
 print(f"User: {user.username}")

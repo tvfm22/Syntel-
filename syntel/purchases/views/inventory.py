@@ -36,6 +36,7 @@ from django.http import JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
 import json
+from typing import Any
 
 
 class _InsufficientStock(Exception):
@@ -86,7 +87,7 @@ def stock_list(request: HttpRequest) -> HttpResponse:
             si.unit = si.product.unit
 
     # تجمیع به تفکیک (محصول، انبار) - یک ردیف برای هر محصول در هر انبار
-    groups_dict = {}
+    groups_dict: dict[tuple[int | None, int | None], dict[str, Any]] = {}
     for si in stock_items:
         key = (si.product_id, si.warehouse_id)
         group = groups_dict.setdefault(key, {
@@ -180,6 +181,8 @@ def warehouse_create(request):
     """ایجاد انبار جدید (AJAX)"""
     if request.method != 'POST':
         return JsonResponse({'success': False, 'error': 'متد نامعتبر'}, status=405)
+    if not request.user.is_authenticated:
+        return JsonResponse({'success': False, 'error': 'احراز هویت الزامی است'}, status=401)
 
     cafe = get_cafe_from_request(request)
     if not cafe:
@@ -259,6 +262,8 @@ def warehouse_edit(request, warehouse_id):
 
     if request.method != 'POST':
         return JsonResponse({'success': False, 'error': 'متد نامعتبر'}, status=405)
+    if not request.user.is_authenticated:
+        return JsonResponse({'success': False, 'error': 'احراز هویت الزامی است'}, status=401)
 
     try:
         data = json.loads(request.body)
@@ -297,6 +302,8 @@ def warehouse_toggle_status(request, warehouse_id):
     """فعال/غیرفعال کردن انبار (AJAX)"""
     if request.method != 'POST':
         return JsonResponse({'success': False, 'error': 'متد نامعتبر'}, status=405)
+    if not request.user.is_authenticated:
+        return JsonResponse({'success': False, 'error': 'احراز هویت الزامی است'}, status=401)
 
     cafe = get_cafe_from_request(request)
     warehouse = get_scoped_object_or_404(Warehouse, request, id=warehouse_id)
@@ -404,10 +411,11 @@ def stock_category_items(request: HttpRequest, category_id: int) -> HttpResponse
         stock_items = stock_items.filter(product__name__icontains=search_q)
 
     # موجودی کم
-    if request.GET.get('low_stock'):
-        stock_items = [i for i in stock_items if i.is_low_stock]
+    items_for_page: models.QuerySet[StockItem] | list[StockItem] = (
+        [i for i in stock_items if i.is_low_stock] if request.GET.get('low_stock') else stock_items
+    )
 
-    paginator = Paginator(stock_items, 50)
+    paginator = Paginator(items_for_page, 50)
     page_obj  = paginator.get_page(request.GET.get('page'))
 
     return render(request, 'stock/stock_category_items.html', {
@@ -499,6 +507,8 @@ def warehouse_inventory_submit(request: HttpRequest, warehouse_id: int) -> HttpR
     """
     if request.method != 'POST':
         return JsonResponse({'success': False, 'error': 'متد نامعتبر'}, status=405)
+    if not request.user.is_authenticated:
+        return JsonResponse({'success': False, 'error': 'احراز هویت الزامی است'}, status=401)
 
     cafe = get_cafe_from_request(request)
     warehouse = get_scoped_object_or_404(
@@ -526,6 +536,8 @@ def warehouse_inventory_submit(request: HttpRequest, warehouse_id: int) -> HttpR
             continue
 
         try:
+            if stock_item_id_raw is None:
+                raise TypeError('Missing stock_item_id')
             si_id = int(stock_item_id_raw)
         except (ValueError, TypeError):
             return JsonResponse(

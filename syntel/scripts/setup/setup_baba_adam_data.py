@@ -24,7 +24,7 @@ categories_data = [
     ('سبزیجات', 'مواد اولیه'),
 ]
 
-created_categories = {}
+created_categories: dict[str, Category] = {}
 for name, parent_name in categories_data:
     parent = created_categories.get(parent_name) if parent_name else None
     cat, created = Category.objects.get_or_create(
@@ -51,11 +51,11 @@ products_data = [
 ]
 
 for name, cat_name, unit in products_data:
-    cat = created_categories.get(cat_name)
+    prod_cat = created_categories.get(cat_name)
     prod, created = Product.objects.get_or_create(
         name=name,
         cafe=baba_adam,
-        defaults={'category': cat, 'unit': unit}
+        defaults={'category': prod_cat, 'unit': unit}
     )
     if created:
         print(f'✅ محصول "{name}" ایجاد شد')

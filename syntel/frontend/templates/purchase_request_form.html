@@ -6,11 +6,32 @@
 {% block mobile_back_url %}{% url 'mobile_dashboard' cafe_code=cafe_code %}{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/purchase_request_form.css' %}?v=20261127a">
+<link rel="stylesheet" href="{% static 'css/purchase_request_form.css' %}?v=20261205c">
 {% endblock %}
 
 {% block content %}
 <div class="ui-page page-container">
+    <!-- زمان تحویل: باکس کشویی — ۷ روز آینده فقط یکشنبه تا پنجشنبه (بدون جمعه و شنبه) -->
+    <div class="delivery-section" id="deliverySection">
+        <button type="button" class="delivery-toggle" id="deliveryToggle" onclick="toggleDeliveryBox()">
+            <span class="delivery-toggle-title">📅 زمان تحویل <span class="delivery-required">*</span></span>
+            <span class="delivery-summary" id="deliverySummary">…</span>
+            <span class="delivery-arrow">▾</span>
+        </button>
+        <div class="delivery-box" id="deliveryBox">
+            <div class="delivery-box-inner">
+                <div class="delivery-chips">
+                    {% for day, weekday in delivery_days %}
+                    <button type="button" class="delivery-chip" data-date="{{ day|date:'Y-m-d' }}" onclick="selectDeliveryChip(this)">
+                        <span>{{ weekday }}</span>
+                        <span>{{ day|jalali_date:"%d %B" }}</span>
+                    </button>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
     <header class="ui-topbar">
         <div class="ui-heading">
             <h1 class="ui-title">
@@ -19,40 +40,13 @@
             </h1>
             <p class="ui-subtitle">{{ user.department_display }}</p>
         </div>
-        <div class="ui-topbar-actions">
-            <a href="{% url 'purchase_requests_list' cafe_code=cafe_code %}" class="ui-btn ui-btn-ghost is-lg">
-                <i class="fas fa-list-check"></i>
-                <span>درخواست‌های من</span>
-            </a>
-        </div>
     </header>
 
     {% include 'partials/receipt_gate_banner.html' %}
     <form method="post" id="purchaseForm" style="display:flex; flex-direction:column; gap:1rem;">
         {% csrf_token %}
         {{ submitted_items|json_script:"submittedItemsData" }}
-
-        <!-- 0. زمان تحویل: باکس کشویی — ۷ روز آینده فقط یکشنبه تا پنجشنبه (بدون جمعه و شنبه) -->
-        <div class="delivery-section" id="deliverySection">
-            <button type="button" class="delivery-toggle" id="deliveryToggle" onclick="toggleDeliveryBox()">
-                <span class="delivery-toggle-title">📅 زمان تحویل <span class="delivery-required">*</span></span>
-                <span class="delivery-summary" id="deliverySummary">…</span>
-                <span class="delivery-arrow">▾</span>
-            </button>
-            <div class="delivery-box" id="deliveryBox">
-                <div class="delivery-box-inner">
-                    <div class="delivery-chips">
-                        {% for day, weekday in delivery_days %}
-                        <button type="button" class="delivery-chip" data-date="{{ day|date:'Y-m-d' }}" onclick="selectDeliveryChip(this)">
-                            <span>{{ weekday }}</span>
-                            <span>{{ day|jalali_date:"%d %B" }}</span>
-                        </button>
-                        {% endfor %}
-                    </div>
-                </div>
-            </div>
-            <input type="hidden" name="delivery_date" id="deliveryDate" value="">
-        </div>
+        <input type="hidden" name="delivery_date" id="deliveryDate" value="">
 
         <!-- 1. Single entry form at the top -->
         <div class="entry-form-section">

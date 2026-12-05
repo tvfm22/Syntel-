@@ -103,6 +103,8 @@ def compute_product_avg_purchase_quantities(
         qty = pi.purchased_quantity if (pi.purchased_quantity and pi.purchased_quantity > 0) else pi.quantity
         if not qty or qty <= 0:
             continue
+        if pi.product_id is None:
+            continue
         unit_name = (pi.unit or (pi.product.unit.name if pi.product and pi.product.unit else '')).strip()
         group, norm_qty = _norm_group_and_qty(qty, unit_name)
         buckets[pi.product_id][group].append(norm_qty)
@@ -121,6 +123,8 @@ def compute_product_avg_purchase_quantities(
     for poi in poi_qs:
         used_poi_ids.add(poi.id)
         if poi.request_item_id in used_pi_ids or poi.request_item_id in excl_pi:
+            continue
+        if poi.product_id is None:
             continue
         unit_name = (
             (poi.request_item.unit if poi.request_item else '')
@@ -141,10 +145,12 @@ def compute_product_avg_purchase_quantities(
     for ii in inv_qs:
         if ii.order_item_id in used_poi_ids:
             continue
-        if ii.order_item_id and (
+        if ii.order_item is not None and ii.order_item.request_item_id is not None and (
             ii.order_item.request_item_id in used_pi_ids
             or ii.order_item.request_item_id in excl_pi
         ):
+            continue
+        if ii.product_id is None:
             continue
         unit_name = (ii.product.unit.name if ii.product and ii.product.unit else '').strip()
         group, norm_qty = _norm_group_and_qty(ii.quantity, unit_name)

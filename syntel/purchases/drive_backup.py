@@ -13,6 +13,7 @@ import os
 import tempfile
 import time
 from pathlib import Path
+from typing import Any
 from urllib.parse import quote
 
 import requests
@@ -255,7 +256,7 @@ def get_access_token() -> str:
 
 
 def _start_resumable_session(session: requests.Session, access_token: str, filename: str, total_size: int) -> str:
-    metadata = {
+    metadata: dict[str, Any] = {
         'name': filename,
         'mimeType': 'application/octet-stream',
     }

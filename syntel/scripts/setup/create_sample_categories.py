@@ -5,10 +5,24 @@ import django
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'syntel.settings')
 django.setup()
 
+from typing import TypedDict
+
 from purchases.models import Category, Product
 
+
+class _SubcatData(TypedDict):
+    name: str
+    description: str
+
+
+class _CatData(TypedDict):
+    name: str
+    description: str
+    subcategories: list[_SubcatData]
+
+
 # Create some sample categories
-categories_data = [
+categories_data: list[_CatData] = [
     {
         'name': 'تره بار',
         'description': 'میوه و سبزیجات تازه',

@@ -22,6 +22,7 @@ from .workflow_helpers import _officer_role_label
 from .workflow_helpers import _officer_users
 from .workflow_helpers import _remove_from_purchase_drafts
 from .workflow_helpers import _sync_request_status
+from collections import defaultdict
 from datetime import datetime
 from datetime import timedelta
 from decimal import Decimal
@@ -36,8 +37,29 @@ from django.shortcuts import redirect
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
+from typing import Any
+from typing import TypedDict
 from urllib.parse import urlencode
 import csv
+
+
+class _WhMapEntry(TypedDict):
+    name: str
+    unit: str
+    requested_qty: Decimal
+    supplied_qty: Decimal
+    section: str
+    requester: str
+    description: str
+
+
+class _WhPdfMapEntry(TypedDict):
+    name: str
+    unit: str
+    requested_qty: Decimal
+    supplied_qty: Decimal
+    section: str
+    description: str
 import jdatetime
 import os
 
@@ -555,9 +577,8 @@ def request_management_dashboard(request: HttpRequest) -> HttpResponse:
         })
 
     # ── لیست انبار: اقلام تحویل‌شده از انبار در روز انتخاب‌شده ──
-    wh_rows = []
+    wh_rows: list[dict[str, Any]] = []
     if tab == 'warehouse':
-        from collections import defaultdict
         wh_assignments = (
             OfficerAssignment.objects
             .filter(
@@ -575,7 +596,7 @@ def request_management_dashboard(request: HttpRequest) -> HttpResponse:
             wh_assignments = wh_assignments.filter(item__request__cafe=cafe)
 
         # هر قلم درخواست یک ردیف؛ چند تخصیص تحویلی با هم جمع می‌شوند
-        wh_map = defaultdict(lambda: {
+        wh_map: defaultdict[int, _WhMapEntry] = defaultdict(lambda: {
             'name': '', 'unit': '', 'requested_qty': Decimal('0'), 'supplied_qty': Decimal('0'),
             'section': '', 'requester': '', 'description': '',
         })
@@ -715,7 +736,6 @@ def request_management_warehouse_pdf(request: HttpRequest) -> HttpResponse:
         selected_date = timezone.localdate()
 
     # اقلام تحویل‌شده از انبار
-    from collections import defaultdict
     wh_assignments = (
         OfficerAssignment.objects
         .filter(
@@ -732,7 +752,7 @@ def request_management_warehouse_pdf(request: HttpRequest) -> HttpResponse:
     if cafe:
         wh_assignments = wh_assignments.filter(item__request__cafe=cafe)
 
-    wh_map = defaultdict(lambda: {
+    wh_map: defaultdict[int, _WhPdfMapEntry] = defaultdict(lambda: {
         'name': '', 'unit': '', 'requested_qty': Decimal('0'), 'supplied_qty': Decimal('0'),
         'section': '', 'description': '',
     })
@@ -750,11 +770,11 @@ def request_management_warehouse_pdf(request: HttpRequest) -> HttpResponse:
             row['description'] = item.description
 
     rows = []
-    for item_id, data in wh_map.items():
+    for item_id, wh_data in wh_map.items():
         rows.append({
             'item_id': item_id,
-            **data,
-            'supplied_qty': round(data['supplied_qty'], 2),
+            **wh_data,
+            'supplied_qty': round(wh_data['supplied_qty'], 2),
         })
     rows.sort(key=lambda r: (r['section'], r['name']))
 
@@ -808,7 +828,7 @@ def request_management_warehouse_pdf(request: HttpRequest) -> HttpResponse:
     header_rev = list(reversed(logical_cols))
     data = [[persian(h) for h in header_rev]]
     for i, r in enumerate(rows, start=1):
-        row = [
+        pdf_row = [
             persian(str(i)),
             persian(r['section']),
             persian(r['name']),
@@ -816,7 +836,7 @@ def request_management_warehouse_pdf(request: HttpRequest) -> HttpResponse:
             persian(f"{r['supplied_qty']:.2f} {r['unit']}".strip()),
             persian(r['description']),
         ]
-        data.append(list(reversed(row)))
+        data.append(list(reversed(pdf_row)))
 
     # ── عرض ستون‌ها: اندازهٔ بزرگترین رشتهٔ همان ستون، نه کمتر از مقدار
     # پیش‌فرض، با سقف برای بیرون نزدن از صفحه؛ اگر جا اضافه بود همان مقادیر قبلی ──

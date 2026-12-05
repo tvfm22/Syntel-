@@ -15,8 +15,12 @@ from .helpers import _product_key
 from .helpers import filter_by_cafe
 from .helpers import get_cafe_from_request
 from .helpers import get_scoped_locked_object_or_404
+from collections import OrderedDict
+from collections import defaultdict
+from datetime import date
 from decimal import Decimal
 from django.contrib import messages
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Q
 from django.http import Http404
@@ -25,6 +29,24 @@ from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.shortcuts import render
 from django.utils import timezone
+from typing import Any
+from typing import TypedDict
+
+
+class _PurchasingRow(TypedDict):
+    name: str
+    unit: str
+    total_qty: float
+    sections: defaultdict[str, float]
+    assignments: list[OfficerAssignment]
+    descriptions: list[dict[str, str]]
+
+
+class _HistoryDateGroup(TypedDict):
+    date: date
+    purchased_count: int
+    returned_count: int
+    items: list[dict[str, Any]]
 
 
 ASSIGNMENT_ACTIVE_STATUSES = ('pending', 'purchased', 'fulfilled')
@@ -210,6 +232,8 @@ def _apply_my_purchase_action(
     is_warehouse_self_buy: bool,
 ) -> None:
     """اعمال عملیات خریداری شد / خریداری نشده / بازگشت روی یک یا چند تخصیص در تراکنش اتمیک."""
+    if not request.user.is_authenticated:
+        raise PermissionDenied('احراز هویت الزامی است.')
     actor_name = request.user.get_full_name() or request.user.username
     processed_names = []
     error_msg = None
@@ -300,7 +324,8 @@ def _handle_my_purchases_view(
     history_url_name: str = 'purchase_officer_history',
 ) -> HttpResponse:
     """منطق مشترک صفحه «لیست خرید من» مسئول خرید و «خریدهای من» (خودخریدی مدیرعامل/مسئول انبار)."""
-    from collections import defaultdict
+    if not request.user.is_authenticated:
+        return redirect('login')
 
     cafe = get_cafe_from_request(request)
     if cafe is None:
@@ -330,8 +355,8 @@ def _handle_my_purchases_view(
     assignments = _pending_purchasing_assignments_qs(
         request, request.user, is_self_buy=is_self_buy)
 
-    rows_map = defaultdict(lambda: {
-        'name': '', 'unit': '', 'total_qty': 0,
+    rows_map: defaultdict[tuple[Any, str], _PurchasingRow] = defaultdict(lambda: {
+        'name': '', 'unit': '', 'total_qty': 0.0,
         'sections': defaultdict(float),
         'assignments': [],
         'descriptions': [],
@@ -351,7 +376,7 @@ def _handle_my_purchases_view(
         if item.description:
             row['descriptions'].append({'dept': dept, 'text': item.description})
 
-    rows = []
+    rows: list[dict[str, Any]] = []
     for _key, data in rows_map.items():
         rows.append({
             'name': data['name'],
@@ -392,7 +417,8 @@ def _handle_my_purchases_history(
     history_url_name: str = 'purchase_officer_history',
 ) -> HttpResponse:
     """سوابق لیست خرید: اقلام خریداری‌شده یا خریداری‌نشده تفکیک‌شده بر اساس تاریخ."""
-    from collections import OrderedDict
+    if not request.user.is_authenticated:
+        return redirect('login')
 
     cafe = get_cafe_from_request(request)
     if cafe is None:
@@ -436,7 +462,7 @@ def _handle_my_purchases_history(
         reverse=True,
     )[:300]
 
-    grouped = OrderedDict()
+    grouped: OrderedDict[date, _HistoryDateGroup] = OrderedDict()
     total_purchased = 0
     total_not_purchased = 0
     for a in assignments:

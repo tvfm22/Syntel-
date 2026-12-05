@@ -6,8 +6,10 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from collections.abc import Set as AbstractSet
 from datetime import date, datetime
 from decimal import Decimal, ROUND_HALF_UP
+from typing import TypedDict
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -265,6 +267,13 @@ def carry_over_closing_to_opening(source_period, target_period, user=None) -> in
     return carried
 
 
+class _PlannedAdjustmentLine(TypedDict):
+    product: Product
+    stock_item: StockItem | None
+    unit: Unit
+    delta: Decimal
+
+
 def apply_warehouse_closing_adjustment(period, warehouse, user) -> WarehouseVoucher | None:
     """Create and finalize an adjustment voucher matching physical closing counts vs system closing stock."""
     if period is None or warehouse is None:
@@ -328,9 +337,11 @@ def apply_warehouse_closing_adjustment(period, warehouse, user) -> WarehouseVouc
             if u.name
         }
 
-        planned_lines = []
+        planned_lines: list[_PlannedAdjustmentLine] = []
         for count in physical_counts:
             product = count.product
+            if product is None:
+                continue
             si = stock_items_map.get(product.id)
             unit_obj = (si.unit if (si and si.unit_id) else None) or product.unit
             stock_unit_name = (unit_obj.name if unit_obj else (product.smallest_unit or '')).strip()
@@ -491,6 +502,8 @@ def compute_reconciliation_report(
     )
     stock_item_unit_map: dict[tuple[int, int], str] = {}
     for si in stock_items:
+        if si.warehouse_id is None:
+            continue
         u_name = (si.unit.name if (si.unit_id and si.unit) else '') or ''
         stock_item_unit_map[(si.warehouse_id, si.product_id)] = u_name.strip()
 
@@ -544,6 +557,8 @@ def compute_reconciliation_report(
             )
             .order_by('created_at', 'id')
         ):
+            if tx.voucher_id is None:
+                continue
             tx_dt = _ensure_aware_dt(tx.created_at) if tx.created_at is not None else end_dt
             if tx.reference_type == 'warehouse_voucher':
                 prev_dt = initial_tx_min_created.get(tx.voucher_id)
@@ -688,6 +703,8 @@ def compute_reconciliation_report(
             .order_by('created_at', 'id')
             .values_list('id', 'reference_id', 'created_at')
         ):
+            if ref_id is None:
+                continue
             oa_outs_by_ref[ref_id].append(
                 (tx_id, _ensure_aware_dt(c_at) if c_at is not None else end_dt)
             )
@@ -704,6 +721,8 @@ def compute_reconciliation_report(
             .order_by('created_at', 'id')
             .values_list('id', 'reference_id', 'created_at')
         ):
+            if ref_id is None:
+                continue
             oa_reopens_by_ref[ref_id].append(
                 (tx_id, _ensure_aware_dt(c_at) if c_at is not None else end_dt)
             )
@@ -860,8 +879,8 @@ def compute_reconciliation_report(
     # Also expand prep counts & dish sales to discover raw product IDs
     expanded_prep_counts: list[dict] = []
     for c in counts:
-        if c.scope == PeriodInventoryCount.SCOPE_SECTION and c.prep_item_id:
-            prep_key = str(c.prep_item_id)
+        if c.scope == PeriodInventoryCount.SCOPE_SECTION and c.prep_item is not None:
+            prep_key = str(c.prep_item.id)
             prep_graph_item = graph.items.get(prep_key)
             prep_name = prep_graph_item['name'] if prep_graph_item else c.prep_item.name
             prep_out_unit = ((prep_graph_item.get('out_unit') if prep_graph_item else c.prep_item.out_unit) or '').strip()
@@ -970,21 +989,21 @@ def compute_reconciliation_report(
     prod_cat_info: dict[int, tuple[int | None, str, int | None]] = {}
     prod_mismatches: dict[int, list[str]] = defaultdict(list)
 
-    for pid, prod in product_map.items():
+    for pid, prod_entry in product_map.items():
         # Find a representative stock_item unit if product has none
         rep_stock_unit = ''
-        for (wh_id, p_id), su in stock_item_unit_map.items():
+        for (_wh_id, p_id), su in stock_item_unit_map.items():
             if p_id == pid and su:
                 rep_stock_unit = su
                 break
         canon_u = _product_canonical_unit(
-            prod,
+            prod_entry,
             kuker_raw_unit=kuker_raw_unit_by_product.get(pid, ''),
             stock_unit_name=rep_stock_unit,
         )
         prod_canonical_unit[pid] = canon_u
 
-        cat = prod.category
+        cat = prod_entry.category
         if cat:
             cat_name = f'{cat.parent.name} / {cat.name}' if cat.parent else cat.name
             prod_cat_info[pid] = (cat.id, cat_name, cat.parent_id)
@@ -1004,7 +1023,7 @@ def compute_reconciliation_report(
                 prod_has_price[pid] = False
                 msg = (
                     f'واحد قیمت «{basis_unit}» با واحد استاندارد «{canon_u}» '
-                    f'برای کالای «{prod.name}» سازگار نیست.'
+                    f'برای کالای «{prod_entry.name}» سازگار نیست.'
                 )
                 prod_mismatches[pid].append(msg)
                 _add_warning(warnings, seen_warnings, msg)
@@ -1171,8 +1190,8 @@ def compute_reconciliation_report(
             'warehouse_name': wh.name,
             'opening_mode': opening_mode,
             'closing_mode': closing_mode,
-            'adjustment_voucher_id': adj_v.id if is_active_adj else None,
-            'adjustment_voucher_number': adj_v.voucher_number if is_active_adj else None,
+            'adjustment_voucher_id': adj_v.id if (adj_v is not None and is_active_adj) else None,
+            'adjustment_voucher_number': adj_v.voucher_number if (adj_v is not None and is_active_adj) else None,
             'items': wh_items_rows,
         })
 
@@ -1351,8 +1370,8 @@ def compute_reconciliation_report(
         v_items = vi_by_voucher.get(v.id, [])
         if v.id not in post_period_edited_vids:
             for vi in v_items:
-                si = vi.stock_item
-                prod = vi.product or (si.product if si else None)
+                vi_si = vi.stock_item
+                prod = vi.product or (vi_si.product if vi_si else None)
                 if prod is None:
                     continue
                 raw_u = _voucher_item_unit_name(vi, prod)
@@ -1360,7 +1379,7 @@ def compute_reconciliation_report(
                 _record_voucher_movement(
                     v=v,
                     prod=prod,
-                    si=si,
+                    si=vi_si,
                     qty_canon=qty_canon,
                     raw_qty=vi.base_quantity,
                     raw_u=raw_u,
@@ -1370,8 +1389,8 @@ def compute_reconciliation_report(
             cur_qty_by_pid: dict[int, Decimal] = defaultdict(lambda: _ZERO)
             meta_by_pid: dict[int, dict] = {}
             for vi in v_items:
-                si = vi.stock_item
-                prod = vi.product or (si.product if si else None)
+                vi_si = vi.stock_item
+                prod = vi.product or (vi_si.product if vi_si else None)
                 if prod is None:
                     continue
                 pid = prod.id
@@ -1381,7 +1400,7 @@ def compute_reconciliation_report(
                 if pid not in meta_by_pid:
                     meta_by_pid[pid] = {
                         'prod': prod,
-                        'si': si,
+                        'si': vi_si,
                         'desc': vi.description or v.description or '',
                     }
 
@@ -1607,7 +1626,7 @@ def compute_reconciliation_report(
     unassigned_menu_sales.sort(key=lambda r: (r['cost'], r['qty']), reverse=True)
 
     # 11) Prepare filter criteria
-    allowed_cat_ids = None
+    allowed_cat_ids: AbstractSet[int | None] | None = None
     if category_id is not None and str(category_id).strip() != '':
         cat_str = str(category_id).strip()
         if cat_str == 'none':

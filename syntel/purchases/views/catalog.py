@@ -724,10 +724,9 @@ def search_products_autocomplete(request):
 
 
 @custom_login_required
-def category_products_api(request: HttpRequest, category_id: int = None) -> JsonResponse:
+def category_products_api(request: HttpRequest, category_id: int | str | None = None) -> JsonResponse:
     """API محصولات فعالِ یک دسته‌بندی (یا همه کالاها) برای فرم درخواست خرید."""
-    if category_id is None:
-        category_id = request.GET.get('category_id', '')
+    raw_cat: int | str = category_id if category_id is not None else request.GET.get('category_id', '')
     query = request.GET.get('q', '').strip()
 
     cafe = get_cafe_from_request(request)
@@ -736,11 +735,11 @@ def category_products_api(request: HttpRequest, category_id: int = None) -> Json
     if cafe:
         products = products.filter(cafe=cafe)
 
-    is_all = str(category_id) == 'all'
+    is_all = str(raw_cat) == 'all'
     if not is_all:
-        if category_id and str(category_id).isdigit():
+        if raw_cat and str(raw_cat).isdigit():
             # محصولات دسته انتخاب‌شده + زیردسته‌های آن (محدود به کافه جاری)
-            cat = filter_by_cafe(Category.objects.filter(id=int(category_id), is_active=True), request).first()
+            cat = filter_by_cafe(Category.objects.filter(id=int(raw_cat), is_active=True), request).first()
             if not cat:
                 return JsonResponse({'results': []})
             cat_ids = [cat.id] + list(cat.subcategories.filter(is_active=True).values_list('id', flat=True))

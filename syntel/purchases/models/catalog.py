@@ -106,7 +106,7 @@ class Product(models.Model):
     )
     usage_location = models.CharField(max_length=20, choices=DEPARTMENT_CHOICES, default='general', verbose_name='محل استفاده')
     departments = models.ManyToManyField(
-        'Department',
+        'purchases.Department',
         blank=True,
         related_name='products',
         verbose_name='بخش‌های درخواست',

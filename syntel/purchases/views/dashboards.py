@@ -16,8 +16,10 @@ from django.db.models import F
 from django.db.models import Q
 from django.http import HttpRequest
 from django.http import HttpResponse
+from django.shortcuts import redirect
 from django.shortcuts import render
 from django.utils import timezone
+from typing import Any
 
 
 @custom_login_required
@@ -25,6 +27,9 @@ def dashboard(request: HttpRequest) -> HttpResponse:
     """داشبورد مدیریت - برای کاربران مدیر"""
     from datetime import date, timedelta
     from django.db.models import Sum, Count, Q
+
+    if not request.user.is_authenticated:
+        return redirect('login')
 
     # اگر کاربر manager است، به داشبورد مالی redirect شود
     if request.user.role == 'manager':
@@ -65,8 +70,10 @@ def mobile_dashboard(request: HttpRequest) -> HttpResponse:
 @role_required(["purchasing", "warehouse"])
 def purchasing_dashboard(request: HttpRequest) -> HttpResponse:
     """Dashboard for purchasing/warehouse manager to review requests by department"""
+    if not request.user.is_authenticated:
+        return redirect('login')
     # Count requests by role
-    departments = [
+    departments: list[dict[str, Any]] = [
         {'name': 'آشپزخانه', 'role': 'kitchen', 'icon': '🍳'},
         {'name': 'بار', 'role': 'bar', 'icon': '🍸'},
         {'name': 'کانتر', 'role': 'counter', 'icon': '🛎️'},
@@ -106,6 +113,8 @@ def purchasing_dashboard(request: HttpRequest) -> HttpResponse:
 @role_required(['purchasing', 'warehouse'])
 def warehouse_dashboard(request: HttpRequest) -> HttpResponse:
     """داشبورد مسئول انبار (وقتی نقش warehouse دارد)"""
+    if not request.user.is_authenticated:
+        return redirect('login')
     cafe = get_cafe_from_request(request)
     cafe_code = cafe.code if cafe else 'local'
 

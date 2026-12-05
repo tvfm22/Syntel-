@@ -7,6 +7,7 @@ from __future__ import annotations
 from decimal import Decimal
 import io
 from pathlib import Path
+from typing import TypedDict
 
 from django.core.files.base import ContentFile
 from django.db import IntegrityError, transaction
@@ -112,6 +113,8 @@ def _open_oriented_image(uploaded_file) -> tuple[Image.Image, str]:
     try:
         with Image.open(uploaded_file) as raw_img:
             transposed = ImageOps.exif_transpose(raw_img)
+            if transposed is None:
+                transposed = raw_img
             transposed.load()
             img = transposed.copy()
     except Exception as exc:
@@ -459,6 +462,11 @@ def initiate_transfer(
                 created_by=user,
             )
 
+        if src_stock is None:
+            raise InsufficientAssetStockError(
+                f'موجودی سالم قابل انتقال در بخش مبدأ کافی نیست (موجود: {available}، درخواستی: {qty}).'
+            )
+
         src_stock.quantity_healthy -= qty
         src_stock.save(update_fields=['quantity_healthy', 'updated_at'])
         dst_stock, _ = DepartmentAssetStock.objects.select_for_update().get_or_create(
@@ -513,13 +521,21 @@ def _apply_transfer_locked(movement: AssetMovement, receiving_user) -> AssetMove
                 asset=movement.asset,
             )
         }
-        src_stock = locked_stocks.get(movement.from_department_id)
+        src_stock = (
+            locked_stocks.get(movement.from_department_id)
+            if movement.from_department_id is not None
+            else None
+        )
         if src_stock is None or src_stock.quantity_healthy < movement.quantity:
             raise InsufficientAssetStockError('موجودی سالم بخش مبدأ برای نهایی‌سازی انتقال کافی نیست.')
         src_stock.quantity_healthy -= movement.quantity
         src_stock.save(update_fields=['quantity_healthy', 'updated_at'])
 
-        dst_stock = locked_stocks.get(movement.to_department_id)
+        dst_stock = (
+            locked_stocks.get(movement.to_department_id)
+            if movement.to_department_id is not None
+            else None
+        )
         if dst_stock is None:
             dst_stock, _ = DepartmentAssetStock.objects.select_for_update().get_or_create(
                 department=movement.to_department,
@@ -1170,6 +1186,13 @@ def approve_audit_and_apply_adjustments(audit, reviewer, review_notes='') -> lis
     return movements
 
 
+class _PreparedPurchaseItem(TypedDict):
+    name: str
+    quantity: Decimal
+    unit: str
+    description: str
+
+
 def create_replacement_purchase_request(
     cafe,
     department,
@@ -1181,7 +1204,7 @@ def create_replacement_purchase_request(
     if not shortage_items:
         raise AssetValidationError('لیست اقلام دارای کسری خالی است.')
 
-    prepared_items = []
+    prepared_items: list[_PreparedPurchaseItem] = []
     for entry in shortage_items:
         stock_obj = entry.get('stock')
         asset = entry.get('asset')
@@ -1204,11 +1227,11 @@ def create_replacement_purchase_request(
         if qty <= 0:
             continue
 
-        item_name = (entry.get('name') or (asset.name if asset else '')).strip()[:100]
+        item_name = str(entry.get('name') or (asset.name if asset else '')).strip()[:100]
         if not item_name:
             raise AssetValidationError('نام قلم برای درخواست خرید مشخص نیست.')
 
-        unit_label = (entry.get('unit') or 'عدد').strip()[:20] or 'عدد'
+        unit_label = str(entry.get('unit') or 'عدد').strip()[:20] or 'عدد'
         note_text = (entry.get('note') or entry.get('description') or entry.get('reason') or '').strip()
         desc_parts = [f'تأمین کسری اموال بخش {department.name}']
         if asset is not None:

@@ -5,7 +5,15 @@ import django
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'syntel.settings')
 django.setup()
 
+from typing import TypedDict
+
 from purchases.models import Category, Product, Unit
+
+
+class _ProductSeed(TypedDict):
+    name: str
+    category: Category | None
+    unit: Unit
 
 # Get categories
 carrot_cat = Category.objects.filter(name='هویج').first()
@@ -24,7 +32,7 @@ liter_unit, _ = Unit.objects.get_or_create(
 )
 
 # Create products with categories
-products_data = [
+products_data: list[_ProductSeed] = [
     {'name': 'هویج تازه', 'category': carrot_cat, 'unit': kg_unit},
     {'name': 'گوجه فرنگی', 'category': tomato_cat, 'unit': kg_unit},
     {'name': 'شیر کم چرب', 'category': milk_cat, 'unit': liter_unit},

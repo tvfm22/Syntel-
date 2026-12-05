@@ -53,7 +53,11 @@ from purchases.models import (
     WarehouseVoucher,
     WarehouseVoucherItem,
 )
-from purchases.services.units import unit_conversion_factor
+from purchases.services.units import (
+    convert_quantity,
+    unit_conversion_factor,
+    units_are_compatible,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -472,10 +476,15 @@ def _plan_movements(v):
         if item.unit and item.unit.cafe_id and item.unit.cafe_id != cafe_id:
             raise VoucherValidationError(f'قلم «{item}»: واحد متعلق به کافهٔ دیگری است.')
         if si:
-            if si.unit_id and si.unit_id != item.unit_id:
+            if si.unit_id and si.unit_id != item.unit_id and not units_are_compatible(item.unit, si.unit):
                 raise VoucherValidationError(
                     f'قلم «{item}»: واحد قلم با واحدِ موجودیِ انبار مطابقت ندارد.')
-        elif item.product and item.product.unit_id and item.product.unit_id != item.unit_id:
+        elif (
+            item.product
+            and item.product.unit_id
+            and item.product.unit_id != item.unit_id
+            and not units_are_compatible(item.unit, item.product.unit)
+        ):
             raise VoucherValidationError(
                 f'قلم «{item}»: واحد قلم با واحدِ اصلیِ محصول مطابقت ندارد.')
 
@@ -530,12 +539,20 @@ def _plan_movements(v):
             )
             stock = _resolve_stock_item(item, wh, allow_explicit=allow_explicit,
                                         create_if_missing=create_if_missing)
-            if stock.unit_id and stock.unit_id != item.unit_id:
-                raise VoucherValidationError(
-                    f'قلم «{item}»: واحد قلم با واحدِ موجودیِ انبار مطابقت ندارد.')
+            target_unit = stock.unit or (item.product.unit if item.product_id else None)
+            effective_delta = delta
+            if target_unit and target_unit.id != item.unit_id:
+                if not units_are_compatible(item.unit, target_unit):
+                    raise VoucherValidationError(
+                        f'قلم «{item}»: واحد قلم با واحدِ موجودیِ انبار مطابقت ندارد.')
+                converted_delta = convert_quantity(delta, item.unit, target_unit)
+                if delta != 0 and (converted_delta is None or converted_delta == 0):
+                    raise VoucherValidationError(
+                        f'قلم «{item}»: مقدار پس از تبدیل واحد خیلی کوچک است.')
+                effective_delta = converted_delta
             plans.append(_PlannedMovement(
-                item=item, stock_item=stock, delta=delta,
-                tx_type=_tx_type_for(vt, delta),
+                item=item, stock_item=stock, delta=effective_delta,
+                tx_type=_tx_type_for(vt, effective_delta),
             ))
 
     return plans
@@ -673,7 +690,7 @@ def finalize_voucher(voucher, finalized_by=None):
                 stock_item_id=p.stock_item_id,
                 transaction_type=p.tx_type,
                 quantity=abs(p.delta),
-                unit_id=p.item.unit_id,
+                unit_id=si_locked.unit_id or p.item.unit_id,
                 reference_type='warehouse_voucher',
                 reference_id=v.id,
                 voucher=v,

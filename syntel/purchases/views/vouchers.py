@@ -426,6 +426,9 @@ def voucher_create(request: HttpRequest, voucher_type: str) -> HttpResponse:
     - «ثبت و نهایی‌سازی» → نوع‌های روتین همان لحظه نهایی می‌شوند (اثر فوری مثل
       قبل)؛ تعدیل «ثبت‌شده» می‌ماند تا مدیر تأییدش کند.
     """
+    if not request.user.is_authenticated:
+        return redirect('login')
+
     cafe = get_cafe_from_request(request)
     if voucher_type not in VOUCHER_TYPE_LABELS:
         raise Http404('نوع حواله نامعتبر است')
@@ -433,8 +436,10 @@ def voucher_create(request: HttpRequest, voucher_type: str) -> HttpResponse:
     if request.method == 'POST':
         action = request.POST.get('action', 'submit')
         try:
-            src_id = int(request.POST.get('source_warehouse')) if request.POST.get('source_warehouse') else None
-            dst_id = int(request.POST.get('dest_warehouse')) if request.POST.get('dest_warehouse') else None
+            src_raw = request.POST.get('source_warehouse')
+            dst_raw = request.POST.get('dest_warehouse')
+            src_id = int(src_raw) if src_raw else None
+            dst_id = int(dst_raw) if dst_raw else None
         except (ValueError, TypeError):
             src_id = dst_id = None
 
@@ -498,6 +503,9 @@ def voucher_create(request: HttpRequest, voucher_type: str) -> HttpResponse:
 
         description = request.POST.get('description', '').strip()
         created_vouchers = []
+
+        if groups is None:
+            raise ValueError('گروه‌های حواله نامعتبر هستند')
 
         try:
             with transaction.atomic():
@@ -674,8 +682,10 @@ def voucher_edit(request: HttpRequest, voucher_id: int) -> HttpResponse:
 
         edit_reason = request.POST.get('edit_reason', '').strip()
         try:
-            src_id = int(request.POST.get('source_warehouse')) if request.POST.get('source_warehouse') else None
-            dst_id = int(request.POST.get('dest_warehouse')) if request.POST.get('dest_warehouse') else None
+            src_raw = request.POST.get('source_warehouse')
+            dst_raw = request.POST.get('dest_warehouse')
+            src_id = int(src_raw) if src_raw else None
+            dst_id = int(dst_raw) if dst_raw else None
         except (ValueError, TypeError):
             src_id = dst_id = None
         src_wh = get_scoped_object_or_404(Warehouse, request, id=src_id) if src_id else None

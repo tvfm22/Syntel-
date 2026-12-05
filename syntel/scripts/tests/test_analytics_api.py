@@ -50,7 +50,7 @@ except Exception as e:
     sys.exit(1)
 
 # Login
-login_success = client.force_login(user)
+client.force_login(user)
 print(f"Login successful")
 
 # Test APIs

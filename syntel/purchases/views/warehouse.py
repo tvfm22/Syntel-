@@ -11,6 +11,8 @@ from ..numbering import request_number as request_number_for
 from ..services.inventory import InsufficientStockError
 from ..services.inventory import StockScopeError
 from ..services.inventory import apply_stock_delta
+from ..services.units import convert_quantity
+from ..services.units import units_are_compatible
 from .helpers import _fmt2
 from .helpers import _parse_decimal
 from .helpers import _warehouse_request_status
@@ -120,19 +122,36 @@ def process_warehouse_request(request: HttpRequest, request_id: int) -> HttpResp
                                 f'مقدار تامین‌شده برای «{item.name}» از مقدار درخواستی بیشتر است.')
                             has_error = True
                             continue
-                        if not (s_item.warehouse and s_item.warehouse.allow_negative_stock) and supplied_qty > s_item.quantity:
+                        if item.unit and s_item.unit and not units_are_compatible(item.unit, s_item.unit):
+                            messages.error(
+                                request,
+                                f'واحد درخواست «{item.unit}» با واحد موجودی انبار «{s_item.unit.name}» سازگار نیست.')
+                            has_error = True
+                            continue
+                        base_deduction = (
+                            convert_quantity(supplied_qty, item.unit, s_item.unit)
+                            if (item.unit and s_item.unit)
+                            else supplied_qty
+                        )
+                        if base_deduction is None or base_deduction <= 0:
+                            messages.error(
+                                request,
+                                f'مقدار تبدیل‌شده برای «{item.name}» معتبر نیست.')
+                            has_error = True
+                            continue
+                        if not (s_item.warehouse and s_item.warehouse.allow_negative_stock) and base_deduction > s_item.quantity:
                             messages.error(
                                 request,
                                 f'موجودی {s_item.product.name} در انبار ({s_item.quantity}) '
-                                f'کمتر از مقدار درخواستی ({supplied_qty}) است!')
+                                f'کمتر از مقدار درخواستی ({base_deduction}) است!')
                             has_error = True
                             continue
-                        planned.append((item, supply_status, s_item, supplied_qty))
+                        planned.append((item, supply_status, s_item, supplied_qty, base_deduction))
                     elif supply_status == 'to_purchase':
-                        planned.append((item, supply_status, None, None))
+                        planned.append((item, supply_status, None, None, None))
                         items_to_purchase.append(item)
                     else:  # declined
-                        planned.append((item, supply_status, None, None))
+                        planned.append((item, supply_status, None, None, None))
 
                 if has_error:
                     return render(request, 'process_warehouse_request.html', {
@@ -142,7 +161,7 @@ def process_warehouse_request(request: HttpRequest, request_id: int) -> HttpResp
                     })
 
                 # حالا نوشتن — همه در همان atomic
-                for item, supply_status, s_item, supplied_qty in planned:
+                for item, supply_status, s_item, supplied_qty, base_deduction in planned:
                     item.supply_status = supply_status
                     item.stock_item = s_item if supply_status == 'from_stock' else None
                     item.supplied_quantity = (
@@ -152,7 +171,7 @@ def process_warehouse_request(request: HttpRequest, request_id: int) -> HttpResp
 
                     if supply_status == 'from_stock':
                         apply_stock_delta(
-                            s_item, -supplied_qty,
+                            s_item, -base_deduction,
                             cafe=cafe, created_by=request.user,
                             reference_type='warehouse_request',
                             reference_id=wh_request.id,
@@ -264,7 +283,7 @@ def purchase_list_with_stock_supply(request: HttpRequest) -> HttpResponse:
             except (ValueError, TypeError):
                 continue
             # شناسهٔ قلم باید در همین کافه باشد؛ قلم کافهٔ دیگر → 404
-            get_scoped_object_or_404(PurchaseItem, request, id=item_pk)
+            req_item_preview = get_scoped_object_or_404(PurchaseItem, request, id=item_pk)
             action_for_item = request.POST.get(f'action_{item_pk}', '')
             if action_for_item != 'from_stock':
                 continue
@@ -287,14 +306,29 @@ def purchase_list_with_stock_supply(request: HttpRequest) -> HttpResponse:
                     item_has_error = True
                     break
                 # موجودی فقط در محدودهٔ کافهٔ فعلی — نه با id خام از POST
-                s_item = StockItem.objects.select_related('warehouse').filter(
+                s_item = StockItem.objects.select_related('warehouse', 'unit').filter(
                     id=int(sid_str), warehouse__cafe=cafe).first()
                 if s_item is None:
                     messages.error(request, f'موجودی انبار برای قلم #{item_pk} یافت نشد')
                     item_has_error = True
                     break
 
-                base_deduction = trade_qty
+                if req_item_preview.unit and s_item.unit and not units_are_compatible(req_item_preview.unit, s_item.unit):
+                    messages.error(
+                        request,
+                        f'واحد درخواست «{req_item_preview.unit}» با واحد موجودی انبار «{s_item.unit.name}» سازگار نیست',
+                    )
+                    item_has_error = True
+                    break
+                base_deduction = (
+                    convert_quantity(trade_qty, req_item_preview.unit, s_item.unit)
+                    if (req_item_preview.unit and s_item.unit)
+                    else trade_qty
+                )
+                if base_deduction is None or base_deduction <= 0:
+                    messages.error(request, f'مقدار تبدیل‌شده برای قلم #{item_pk} معتبر نیست')
+                    item_has_error = True
+                    break
 
                 if not (s_item.warehouse and s_item.warehouse.allow_negative_stock) and base_deduction > s_item.quantity:
                     unit_label = s_item.unit.name if s_item.unit else ''
@@ -612,6 +646,8 @@ def warehouse_available_products(request: HttpRequest) -> HttpResponse:
 @role_required(['warehouse', 'purchasing'])
 def warehouse_my_purchases(request: HttpRequest) -> HttpResponse:
     """صفحه «خریدهای من» مسئول انبار وقتی خرید توسط خودم را انتخاب کرده است."""
+    if not request.user.is_authenticated:
+        return redirect('login')
     cafe = get_cafe_from_request(request)
     if cafe is None:
         raise Http404('کافهٔ فعال یافت نشد')
@@ -633,6 +669,8 @@ def warehouse_my_purchases(request: HttpRequest) -> HttpResponse:
 @role_required(['warehouse', 'purchasing'])
 def warehouse_my_purchases_history(request: HttpRequest) -> HttpResponse:
     """سوابق «خریدهای من» مسئول انبار."""
+    if not request.user.is_authenticated:
+        return redirect('login')
     cafe = get_cafe_from_request(request)
     if cafe is None:
         raise Http404('کافهٔ فعال یافت نشد')

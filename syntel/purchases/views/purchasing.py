@@ -19,6 +19,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.db import transaction
 from django.db.models import Count
+from django.db.models import Q
 from django.db.models.functions import Coalesce
 from django.db.models.functions import TruncDate
 from django.http import Http404
@@ -27,10 +28,14 @@ from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.shortcuts import render
 from django.utils import timezone
+from typing import TYPE_CHECKING
 from urllib.parse import urlencode
 import jdatetime
 import os
 import re
+
+if TYPE_CHECKING:
+    from django.db.models import QuerySet
 
 
 @custom_login_required
@@ -57,24 +62,25 @@ def purchasing_requests_list(request: HttpRequest) -> HttpResponse:
         dept_label = department_names.get(role, role)
         role_q = Q(user__role=role) | Q(user__role='requester', user__department__name=dept_label)
 
+    requests: QuerySet[WarehouseRequest] | QuerySet[PurchaseRequest]
     if request_type == 'warehouse':
-        requests = WarehouseRequest.objects.all().select_related('user', 'user__department').prefetch_related('items')
+        wh_requests = WarehouseRequest.objects.all().select_related('user', 'user__department').prefetch_related('items')
         if cafe:
-            requests = requests.filter(cafe=cafe)
+            wh_requests = wh_requests.filter(cafe=cafe)
         if role_q is not None:
-            requests = requests.filter(role_q)
+            wh_requests = wh_requests.filter(role_q)
         if status == 'pending':
-            requests = requests.filter(status='pending')
-        requests = requests.order_by('-created_at')
+            wh_requests = wh_requests.filter(status='pending')
+        requests = wh_requests.order_by('-created_at')
     else:
-        requests = PurchaseRequest.objects.all().select_related('user', 'user__department').prefetch_related('items')
+        pr_requests = PurchaseRequest.objects.all().select_related('user', 'user__department').prefetch_related('items')
         if cafe:
-            requests = requests.filter(cafe=cafe)
+            pr_requests = pr_requests.filter(cafe=cafe)
         if role_q is not None:
-            requests = requests.filter(role_q)
+            pr_requests = pr_requests.filter(role_q)
         if status == 'pending':
-            requests = requests.filter(status='pending')
-        requests = requests.order_by('-created_at')
+            pr_requests = pr_requests.filter(status='pending')
+        requests = pr_requests.order_by('-created_at')
 
     department_name = department_names.get(role, 'همه بخش‌ها')
 
@@ -192,7 +198,7 @@ def purchase_lists_by_date(request: HttpRequest) -> HttpResponse:
     )
     if cafe:
         purchased_requests = purchased_requests.filter(cafe=cafe)
-    purchased_requests = purchased_requests.annotate(
+    purchased_rows = purchased_requests.annotate(
         date=TruncDate(Coalesce('processed_at', 'created_at'))
     ).values('date', 'user__role', 'user__department__name').annotate(
         count=Count('id')
@@ -208,7 +214,7 @@ def purchase_lists_by_date(request: HttpRequest) -> HttpResponse:
         'facilities': 'تاسیسات',
     }
     dept_to_legacy_role = {v: k for k, v in role_names.items()}
-    for req in purchased_requests:
+    for req in purchased_rows:
         date_obj = req['date']
         if not date_obj:
             continue
@@ -655,6 +661,8 @@ def purchase_list_confirm_request(request: HttpRequest, request_id: int) -> Http
 @role_required(['purchasing', 'warehouse', 'manager', 'ceo'])
 def purchase_officer_dashboard(request: HttpRequest) -> HttpResponse:
     """لیست خرید مسئول خرید: اقلام آماده خرید برای مسئول خرید یا مدیرعامل (خرید توسط خودم)."""
+    if not request.user.is_authenticated:
+        return redirect('login')
     cafe = get_cafe_from_request(request)
     if cafe is None:
         raise Http404('کافهٔ فعال یافت نشد')
@@ -684,6 +692,8 @@ def purchase_officer_dashboard(request: HttpRequest) -> HttpResponse:
 @role_required(['purchasing', 'warehouse', 'manager', 'ceo'])
 def purchase_officer_history(request: HttpRequest) -> HttpResponse:
     """سوابق لیست خرید مسئول خرید (یا خودخریدی مدیرعامل)."""
+    if not request.user.is_authenticated:
+        return redirect('login')
     cafe = get_cafe_from_request(request)
     if cafe is None:
         raise Http404('کافهٔ فعال یافت نشد')

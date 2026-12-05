@@ -16,6 +16,9 @@ if not parent_category:
     print("دسته گوشت پیدا نشد، از دسته اول استفاده می‌شود")
     parent_category = Category.objects.filter(parent__isnull=True).first()
 
+if parent_category is None:
+    raise ValueError("هیچ دسته‌بندی اصلی یافت نشد")
+
 print(f"دسته اصلی: {parent_category.name}")
 
 # ایجاد زیردسته گوشت راسته گوساله

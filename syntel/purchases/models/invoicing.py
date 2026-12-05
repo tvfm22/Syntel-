@@ -92,7 +92,7 @@ class Invoice(models.Model):
     
     # Notes and tracking
     notes = models.TextField(blank=True, verbose_name='یادداشت‌ها')
-    issues = models.ManyToManyField('InvoiceIssue', blank=True, related_name='invoices', verbose_name='ایرادات')
+    issues = models.ManyToManyField('purchases.InvoiceIssue', blank=True, related_name='invoices', verbose_name='ایرادات')
     
     # Audit fields
     created_by = models.ForeignKey('purchases.User', null=True, blank=True, on_delete=models.SET_NULL, related_name='created_invoices', verbose_name='ایجاد شده توسط')

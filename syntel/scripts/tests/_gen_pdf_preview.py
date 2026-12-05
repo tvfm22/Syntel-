@@ -46,15 +46,15 @@ officer.role = 'warehouse'; officer.cafe = cafe; officer.save()
 
 for idx, p in enumerate(products):
     it = PurchaseItem.objects.create(request=req, product=p, name=p.name, quantity=10, unit='کیلوگرم')
-    si = StockItem.objects.filter(product=p, warehouse=wh).first()
-    if not si:
+    found_si = StockItem.objects.filter(product=p, warehouse=wh).first()
+    if not found_si:
         continue
     OfficerAssignment.objects.create(
         item=it, target_role='warehouse', status='fulfilled',
-        assigned_to=officer, assigned_by=officer, stock_item=si,
+        assigned_to=officer, assigned_by=officer, stock_item=found_si,
         supplied_quantity=Decimal('10'))
     StockTransaction.objects.create(
-        stock_item=si, transaction_type='out', quantity=Decimal('10'),
+        stock_item=found_si, transaction_type='out', quantity=Decimal('10'),
         unit=unit_kg, reference_type='officer_assignment', reference_id=it.id,
         description=f'تامین - {it.name}',
         previous_quantity=Decimal('30'), new_quantity=Decimal('30'))

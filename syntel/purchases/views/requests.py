@@ -47,6 +47,8 @@ from django.utils import timezone
 @role_required(["kitchen", "bar", "counter", "store", "cashier", "facilities", "purchasing", "warehouse", "manager", "ceo", "requester"])
 def warehouse_request_form(request: HttpRequest) -> HttpResponse:
     """فرم ثبت درخواست از انبار توسط درخواست‌دهندگان (آشپزخانه، بار، تاسیسات و...)"""
+    if not request.user.is_authenticated:
+        return redirect('login')
     cafe = get_cafe_from_request(request)
     cafe_code = cafe.code if cafe else 'local'
     # Receipt gate — same source of truth as the main goods-request form.
@@ -171,6 +173,8 @@ def warehouse_request_success(request: HttpRequest) -> HttpResponse:
 @custom_login_required
 def warehouse_requests_list(request: HttpRequest) -> HttpResponse:
     """لیست درخواست‌های انبار برای کاربران درخواست‌دهنده"""
+    if not request.user.is_authenticated:
+        return redirect('login')
     cafe = get_cafe_from_request(request)
     cafe_code = cafe.code if cafe else 'local'
     

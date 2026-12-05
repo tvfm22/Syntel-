@@ -17,6 +17,8 @@ from ..services.inventory import apply_stock_delta
 from ..services.inventory import reopen_officer_assignments
 from ..services.recipe_gate import RD_CATEGORY_NAME
 from ..services.recipe_gate import inactive_product_error
+from ..services.units import convert_quantity
+from ..services.units import units_are_compatible
 from .helpers import _fmt2
 from .helpers import _item_section_name
 from .helpers import _parse_decimal
@@ -37,6 +39,7 @@ from .workflow_helpers import _remove_from_purchase_drafts
 from .workflow_helpers import _resolve_draft_product
 from .workflow_helpers import _resolve_purchasing_target_officer
 from .workflow_helpers import _sync_request_status
+from collections import defaultdict
 from datetime import datetime
 from datetime import timedelta
 from decimal import Decimal
@@ -50,7 +53,36 @@ from django.shortcuts import redirect
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
+from typing import Any
+from typing import TypedDict
 from urllib.parse import urlencode
+
+
+class _StockMapEntry(TypedDict):
+    trade: Decimal
+    unit: str
+
+
+class _RequestCard(TypedDict):
+    request: PurchaseRequest
+    visible: list[dict[str, Any]]
+    done: list[dict[str, Any]]
+
+
+class _MergedDraftItem(TypedDict):
+    name: str
+    unit: str
+    total_qty: Decimal
+    sections: defaultdict[str, Decimal]
+    item_count: int
+
+
+class _DraftGroupedSummaryItem(TypedDict):
+    name: str
+    unit: str
+    total_qty: Decimal
+    item_count: int
+    sections: list[dict[str, Any]]
 
 
 @custom_login_required
@@ -59,6 +91,8 @@ def warehouse_officer_dashboard(request: HttpRequest) -> HttpResponse:
     """صفحه مسئول انبار: کالاهای درخواستی که در انبار موجودی دارند، مستقیم و
     بدون تایید مدیرعامل ارسال می‌شوند. مسئول انبار می‌تواند تامین کند،
     به درخواست خرید ارجاع دهد یا «عدم موجودی» اعلام کند."""
+    if not request.user.is_authenticated:
+        return redirect('login')
     cafe = get_cafe_from_request(request)
     if cafe is None:
         raise Http404('کافهٔ فعال یافت نشد')
@@ -150,7 +184,7 @@ def warehouse_officer_dashboard(request: HttpRequest) -> HttpResponse:
 
                 # تجمیع ردیف‌های تکراری (همان انبار چند بار انتخاب شده) تا از یک موجودی دوبار کم نشود
                 merged = {}
-                order = []
+                order: list[str] = []
                 has_error = False
                 for sid, qty_str in all_rows:
                     if not sid:
@@ -195,7 +229,7 @@ def warehouse_officer_dashboard(request: HttpRequest) -> HttpResponse:
                     elif not sid_str.isdigit():
                         stock_item = None
                     else:
-                        stock_item = StockItem.objects.select_related('warehouse').filter(
+                        stock_item = StockItem.objects.select_related('warehouse', 'unit').filter(
                             id=int(sid_str), warehouse__cafe=cafe).first()
 
                     if stock_item is None or qty is None or qty <= 0:
@@ -206,7 +240,22 @@ def warehouse_officer_dashboard(request: HttpRequest) -> HttpResponse:
                         messages.error(request, f'موجودی انبار با کالای «{item.name}» مطابقت ندارد')
                         has_error = True
                         break
-                    base_deduction = qty
+                    if item.unit and stock_item.unit and not units_are_compatible(item.unit, stock_item.unit):
+                        messages.error(
+                            request,
+                            f'واحد درخواست «{item.unit}» با واحد موجودی انبار «{stock_item.unit.name}» سازگار نیست',
+                        )
+                        has_error = True
+                        break
+                    base_deduction = (
+                        convert_quantity(qty, item.unit, stock_item.unit)
+                        if (item.unit and stock_item.unit)
+                        else qty
+                    )
+                    if base_deduction is None or base_deduction <= 0:
+                        messages.error(request, f'مقدار تبدیل‌شده برای «{item.name}» معتبر نیست')
+                        has_error = True
+                        break
                     if not (stock_item.warehouse and stock_item.warehouse.allow_negative_stock) and base_deduction > stock_item.quantity:
                         messages.error(request,
                             f'موجودی «{stock_item.product.name}» ({stock_item.quantity}) کمتر از مقدار درخواستی است')
@@ -379,7 +428,7 @@ def warehouse_officer_dashboard(request: HttpRequest) -> HttpResponse:
 
     # ── موجودی فعلی هر محصول (برای ستون «موجودی فعلی») ──
     scope_pids = sorted({item.product_id for req in requests_list for item in req.items.all() if item.product_id})
-    stock_map = {}  # product_id -> {'trade': Decimal, 'unit': str}
+    stock_map: dict[int, _StockMapEntry] = {}  # product_id -> {'trade': Decimal, 'unit': str}
     if scope_pids:
         sis = StockItem.objects.filter(
             Q(quantity__gt=0) | Q(warehouse__allow_negative_stock=True),
@@ -387,16 +436,23 @@ def warehouse_officer_dashboard(request: HttpRequest) -> HttpResponse:
             warehouse__cafe=cafe,
         ).select_related('unit')
         for si in sis:
+            if si.product_id is None:
+                continue
             unit = (si.unit.name or si.unit.symbol) if si.unit else ''
             entry = stock_map.get(si.product_id)
             if entry is None:
                 stock_map[si.product_id] = {'trade': si.quantity, 'unit': unit}
             else:
-                entry['trade'] += si.quantity
+                added = (
+                    convert_quantity(si.quantity, unit, entry['unit'])
+                    if (unit and entry['unit'] and units_are_compatible(unit, entry['unit']))
+                    else si.quantity
+                )
+                entry['trade'] += (added if added is not None else si.quantity)
 
     def item_stock_info(item):
         """موجودی فعلی یک قلم برای نمایش کنار مقدار درخواستی"""
-        if not item.product_id:
+        if item.product_id is None:
             return None
 
         def _with_verdict(trade, unit):
@@ -409,8 +465,14 @@ def warehouse_officer_dashboard(request: HttpRequest) -> HttpResponse:
                 qty_d = Decimal(str(item.quantity or 0))
             except Exception:
                 qty_d = Decimal('0')
-            enough = trade_d >= qty_d
-            short = qty_d - trade_d if not enough else Decimal('0')
+            if unit and item.unit and units_are_compatible(unit, item.unit):
+                trade_in_item_unit = convert_quantity(trade_d, unit, item.unit) or Decimal('0')
+                enough = trade_in_item_unit >= qty_d
+                short_in_item_unit = qty_d - trade_in_item_unit if not enough else Decimal('0')
+                short = (convert_quantity(short_in_item_unit, item.unit, unit) or Decimal('0')) if short_in_item_unit > 0 else Decimal('0')
+            else:
+                enough = trade_d >= qty_d
+                short = qty_d - trade_d if not enough else Decimal('0')
             return {'trade': _fmt2(trade_d), 'unit': unit, 'has': trade_d > 0,
                     'enough': enough, 'short': _fmt2(short) if short > 0 else None}
 
@@ -424,13 +486,14 @@ def warehouse_officer_dashboard(request: HttpRequest) -> HttpResponse:
     #  ۱) قابل تامین: تخصیص در انتظار مسئول انبار یا ارسال خودکار (موجودی دارد)
     #  ۲) ثبت‌شده: تامین شده / عدم موجودی — کمرنگ با قابلیت بازگشایی
     #  ۳) ارجاع به خرید: قلم به پیش‌نویس صفحه «درخواست خرید» می‌رود
-    request_cards = []
+    request_cards: list[_RequestCard] = []
     for req in requests_list:
         # درخواست‌های خریدِ خودِ مسئول انبار (source=warehouse_purchase) دیگر به
         # داشبورد انبار برنمی‌گردند — مسیرشان: ارسال ← تایید مدیرعامل ← ثبت سفارش خرید
         if req.source == 'warehouse_purchase':
             continue
-        visible, done = [], []
+        visible: list[dict[str, Any]] = []
+        done: list[dict[str, Any]] = []
         for item in req.items.all():
             # تخصیص‌های reopened فقط سابقه‌اند؛ مانع نمایش مجدد قلم نمی‌شوند
             assigns = [
@@ -464,8 +527,8 @@ def warehouse_officer_dashboard(request: HttpRequest) -> HttpResponse:
     request_cards.sort(key=lambda c: 0 if c['visible'] else 1)
 
     # ── گزینه‌های تامین از انبار برای اقلام قابل تامین (بر اساس ردیف‌های موجودی) ──
-    product_ids = sorted({v['item'].product_id for card in request_cards for v in card['visible'] if v['item'].product_id})
-    stock_options = {}
+    product_ids = sorted({v['item'].product_id for card in request_cards for v in card['visible'] if v['item'].product_id is not None})
+    stock_options: dict[int, list[dict[str, Any]]] = {}
     stock_meta = {}
     if product_ids:
         sis = StockItem.objects.filter(
@@ -473,8 +536,10 @@ def warehouse_officer_dashboard(request: HttpRequest) -> HttpResponse:
             product_id__in=product_ids,
             warehouse__cafe=cafe,
         ).select_related('warehouse', 'unit').order_by('warehouse__name')
-        seen_wh_by_product = {}
+        seen_wh_by_product: dict[int, set[int | None]] = {}
         for si in sis:
+            if si.product_id is None:
+                continue
             unit_label = (si.unit.name or si.unit.symbol) if si.unit else ''
             seen_wh_by_product.setdefault(si.product_id, set()).add(si.warehouse_id)
             stock_options.setdefault(si.product_id, []).append({
@@ -617,6 +682,9 @@ def warehouse_purchase_draft(request: HttpRequest) -> HttpResponse:
     """
     from ..services.purchase_approval import evaluate_draft_items_ceo_status
 
+    if not request.user.is_authenticated:
+        return redirect('login')
+
     cafe = get_cafe_from_request(request)
     cafe_code = cafe.code if cafe else 'local'
 
@@ -636,9 +704,12 @@ def warehouse_purchase_draft(request: HttpRequest) -> HttpResponse:
                 draft = PurchaseDraft.objects.select_for_update().filter(
                     cafe=cafe, created_by=request.user
                 ).first()
+                if draft is None:
+                    messages.error(request, 'پیش‌نویس خالی است — چیزی برای ارسال نیست')
+                    return redirect('warehouse_purchase_draft', cafe_code=cafe_code)
                 draft_items = list(
                     draft.items.select_related('product', 'product__unit', 'product__category', 'source_item')
-                ) if draft else []
+                )
                 if not draft_items:
                     messages.error(request, 'پیش‌نویس خالی است — چیزی برای ارسال نیست')
                     return redirect('warehouse_purchase_draft', cafe_code=cafe_code)
@@ -832,6 +903,8 @@ def warehouse_purchase_draft(request: HttpRequest) -> HttpResponse:
                 if draft:
                     has_source = False
                     for di in list(draft.items.filter(source_item__isnull=False)):
+                        if di.source_item is None:
+                            continue
                         has_source = True
                         try:
                             reopen_officer_assignments(
@@ -955,12 +1028,14 @@ def warehouse_purchase_draft(request: HttpRequest) -> HttpResponse:
     # ── اطلاعات هر قلم پیش‌نویس: ماندگاری (تعریف‌شده هنگام ثبت محصول) + موجودی انبار ──
     draft_item_infos = {}
     scope_ids = sorted({d.product_id for d in draft_items if d.product_id})
-    stock_map = {}  # product_id -> {'trade': Decimal, 'unit': str}
+    stock_map: dict[int, _StockMapEntry] = {}  # product_id -> {'trade': Decimal, 'unit': str}
     if scope_ids:
         sis = StockItem.objects.filter(product_id__in=scope_ids, quantity__gt=0).select_related('unit')
         if cafe:
             sis = sis.filter(warehouse__cafe=cafe)
         for si in sis:
+            if si.product_id is None:
+                continue
             unit = (si.unit.name or si.unit.symbol) if si.unit else ''
             entry = stock_map.get(si.product_id)
             if entry is None:
@@ -968,7 +1043,7 @@ def warehouse_purchase_draft(request: HttpRequest) -> HttpResponse:
             else:
                 entry['trade'] += si.quantity
     for d in draft_items:
-        if not d.product_id:
+        if d.product is None or d.product_id is None:
             continue
         shelf = d.product.shelf_life_days or None
         entry = stock_map.get(d.product_id)
@@ -995,14 +1070,13 @@ def warehouse_purchase_draft(request: HttpRequest) -> HttpResponse:
             }
 
     draft_item_sections = {}
-    from collections import defaultdict
-    merged_draft_map = defaultdict(lambda: {
+    merged_draft_map: defaultdict[tuple[Any, str], _MergedDraftItem] = defaultdict(lambda: {
         'name': '', 'unit': '', 'total_qty': Decimal('0'),
         'sections': defaultdict(lambda: Decimal('0')),
         'item_count': 0,
     })
     for d in draft_items:
-        dept = _item_section_name(d.source_item.request.user) if d.source_item_id else 'انبار'
+        dept = _item_section_name(d.source_item.request.user) if d.source_item is not None else 'انبار'
         draft_item_sections[d.id] = dept
         m_key = (_product_key(d, include_description=False), (d.unit or '').strip())
         m = merged_draft_map[m_key]
@@ -1013,7 +1087,7 @@ def warehouse_purchase_draft(request: HttpRequest) -> HttpResponse:
         m['sections'][dept] += q_dec
         m['item_count'] += 1
 
-    draft_grouped_summary = []
+    draft_grouped_summary: list[_DraftGroupedSummaryItem] = []
     for _k, data in merged_draft_map.items():
         draft_grouped_summary.append({
             'name': data['name'],

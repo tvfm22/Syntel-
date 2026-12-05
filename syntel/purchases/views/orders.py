@@ -24,6 +24,7 @@ from datetime import timedelta
 from django.contrib import messages
 from django.db import transaction
 from django.db.models import Q
+from django.http import Http404
 from django.http import HttpRequest
 from django.http import HttpResponse
 from django.shortcuts import redirect
@@ -256,6 +257,8 @@ def approved_requests_for_orders(request):
 @role_required(['manager', 'ceo', 'warehouse'])
 def purchase_orders_status(request: HttpRequest) -> HttpResponse:
     """صفحه وضعیت خرید: گزارش خریدهای انجام‌شده، خریداری‌نشده و در انتظار خرید به تفکیک هر شخص."""
+    if not request.user.is_authenticated:
+        return redirect('login')
     cafe = get_cafe_from_request(request)
     if cafe is None:
         raise Http404('کافهٔ فعال یافت نشد')
@@ -386,7 +389,7 @@ def purchase_orders_status(request: HttpRequest) -> HttpResponse:
     assignments = base_qs
     if status_filter:
         assignments = assignments.filter(status=status_filter)
-    assignments = list(assignments[:400])
+    assignment_rows = list(assignments[:400])
 
     # فهرست کامل افراد: مسئولان خرید + انبار + هر فردی (مثل خودخریدی انبار/مدیرعامل) که خرید یا عدم خرید ثبت کرده
     seen_ids = set()
@@ -410,7 +413,7 @@ def purchase_orders_status(request: HttpRequest) -> HttpResponse:
                 all_officers.append(u)
 
     return render(request, 'purchase_orders_status.html', {
-        'assignments': assignments,
+        'assignments': assignment_rows,
         'all_officers': all_officers,
         'officer_filter': officer_filter,
         'status_filter': status_filter,

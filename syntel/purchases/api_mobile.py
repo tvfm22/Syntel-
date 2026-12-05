@@ -13,6 +13,7 @@ deduction, CEO approval split, multi-cafe scoping) without duplicating rules.
 from collections import OrderedDict, defaultdict
 from datetime import datetime, timedelta
 from decimal import Decimal
+from typing import Any, TypedDict
 
 from django.contrib.auth import authenticate
 from django.core.exceptions import ValidationError
@@ -74,6 +75,7 @@ from .services.recipe_gate import (
     recipe_gate_error,
     recipe_required_category_ids,
 )
+from .services.units import convert_quantity, units_are_compatible
 from .views.catalog import _filter_products_for_user
 from .views.helpers import _fmt2, _parse_decimal, resolve_api_cafe
 
@@ -718,8 +720,8 @@ def mobile_warehouse_dashboard(request, cafe_code: str):
     requests_list = list(requests_qs)
     scope_pids = sorted({it.product_id for r in requests_list for it in r.items.all() if it.product_id})
 
-    stock_by_product = defaultdict(list)
-    total_stock_map = defaultdict(Decimal)
+    stock_by_product: defaultdict[int, list[dict[str, Any]]] = defaultdict(list)
+    total_stock_map: defaultdict[int, Decimal] = defaultdict(Decimal)
     if scope_pids:
         sis = (
             StockItem.objects.filter(
@@ -730,9 +732,11 @@ def mobile_warehouse_dashboard(request, cafe_code: str):
             .select_related("warehouse", "unit")
             .order_by("warehouse__name")
         )
+        stock_entries_by_product = defaultdict(list)
         for si in sis:
             u_label = (si.unit.name or si.unit.symbol) if si.unit else ""
             total_stock_map[si.product_id] += si.quantity
+            stock_entries_by_product[si.product_id].append((si.quantity, si.unit or u_label))
             stock_by_product[si.product_id].append({
                 "stock_item_id": si.id,
                 "warehouse_name": si.warehouse.name if si.warehouse else "انبار",
@@ -752,7 +756,15 @@ def mobile_warehouse_dashboard(request, cafe_code: str):
                 if a.target_role == "warehouse" and a.status == "pending"
                 and (a.assigned_to_id == request.user.id or a.assigned_to_id is None)
             ]
-            available = total_stock_map.get(item.product_id, Decimal("0")) if item.product_id else Decimal("0")
+            if item.product_id is not None and item.unit:
+                available = Decimal("0")
+                for s_qty, s_unit in stock_entries_by_product.get(item.product_id, []):
+                    if s_unit and units_are_compatible(s_unit, item.unit):
+                        available += convert_quantity(s_qty, s_unit, item.unit) or Decimal("0")
+                    else:
+                        available += s_qty
+            else:
+                available = total_stock_map.get(item.product_id, Decimal("0")) if item.product_id is not None else Decimal("0")
             enough = available >= (item.quantity or Decimal("0"))
             has_stock = available > 0
 
@@ -774,7 +786,7 @@ def mobile_warehouse_dashboard(request, cafe_code: str):
                     "available_qty": _fmt2(available),
                     "has_stock": has_stock,
                     "is_enough": enough,
-                    "stock_options": stock_by_product.get(item.product_id, []),
+                    "stock_options": stock_by_product.get(item.product_id, []) if item.product_id is not None else [],
                 })
             else:
                 my_done = [
@@ -896,20 +908,20 @@ def mobile_warehouse_item_action(request, cafe_code: str, item_id: int):
             if not isinstance(allocations, list) or not allocations:
                 return Response({"detail": "موجودی انبار و مقدار را انتخاب کنید."}, status=status.HTTP_400_BAD_REQUEST)
 
-            merged = defaultdict(Decimal)
+            merged: defaultdict[int, Decimal] = defaultdict(Decimal)
             for alloc in allocations:
                 if not isinstance(alloc, dict):
                     return Response({"detail": "ساختار تخصیص انبار نامعتبر است."}, status=status.HTTP_400_BAD_REQUEST)
-                sid = alloc.get("stock_item_id")
+                sid_str = str(alloc.get("stock_item_id") or "")
                 qty = _parse_decimal(str(alloc.get("quantity", "")))
-                if not str(sid or "").isdigit() or qty is None or not qty.is_finite() or qty <= 0 or qty > Decimal("99999999"):
+                if not sid_str.isdigit() or qty is None or not qty.is_finite() or qty <= 0 or qty > Decimal("99999999"):
                     return Response({"detail": "موجودی انبار و مقدار معتبر انتخاب کنید."}, status=status.HTTP_400_BAD_REQUEST)
-                merged[int(sid)] += qty
+                merged[int(sid_str)] += qty
 
             locked_sis = {
                 si.id: si
                 for si in StockItem.objects.select_for_update()
-                .select_related("product", "warehouse")
+                .select_related("product", "warehouse", "unit")
                 .filter(id__in=sorted(merged.keys()), warehouse__cafe=cafe)
                 .order_by("id")
             }
@@ -922,22 +934,34 @@ def mobile_warehouse_item_action(request, cafe_code: str, item_id: int):
                     return Response({"detail": "موجودی انبار و مقدار معتبر انتخاب کنید."}, status=status.HTTP_400_BAD_REQUEST)
                 if si.product_id != item.product_id:
                     return Response({"detail": "موجودی انتخاب‌شده با کالا مطابقت ندارد."}, status=status.HTTP_400_BAD_REQUEST)
-                if not (si.warehouse and si.warehouse.allow_negative_stock) and qty > si.quantity:
+                if item.unit and si.unit and not units_are_compatible(item.unit, si.unit):
+                    return Response(
+                        {"detail": f"واحد درخواست «{item.unit}» با واحد موجودی انبار «{si.unit.name}» سازگار نیست."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                base_deduction = (
+                    convert_quantity(qty, item.unit, si.unit)
+                    if (item.unit and si.unit)
+                    else qty
+                )
+                if base_deduction is None or base_deduction <= 0:
+                    return Response({"detail": "مقدار تبدیل‌شده معتبر نیست."}, status=status.HTTP_400_BAD_REQUEST)
+                if not (si.warehouse and si.warehouse.allow_negative_stock) and base_deduction > si.quantity:
                     return Response(
                         {"detail": f"موجودی «{si.product.name}» ({_fmt2(si.quantity)}) کمتر از مقدار انتخابی است."},
                         status=status.HTTP_400_BAD_REQUEST,
                     )
-                validated.append((si, qty))
+                validated.append((si, base_deduction, qty))
 
-            total_qty = sum((q for _, q in validated), Decimal("0"))
+            total_qty = sum((q for _, _, q in validated), Decimal("0"))
             if total_qty > item.quantity:
                 return Response({"detail": "مقدار تامین‌شده از مقدار درخواستی بیشتر است."}, status=status.HTTP_400_BAD_REQUEST)
 
             try:
-                for idx, (si, qty) in enumerate(validated):
+                for idx, (si, base_deduction, qty) in enumerate(validated):
                     apply_stock_delta(
                         si,
-                        -qty,
+                        -base_deduction,
                         cafe=cafe,
                         created_by=request.user,
                         reference_type="officer_assignment",
@@ -951,14 +975,14 @@ def mobile_warehouse_item_action(request, cafe_code: str, item_id: int):
                             assignment.assigned_to = request.user
                         assignment.status = "fulfilled"
                         assignment.stock_item = si
-                        assignment.supplied_quantity = qty
+                        assignment.supplied_quantity = base_deduction
                         assignment.completed_at = timezone.now()
                         assignment.notes = (assignment.notes or "") + f" تامین شد: {_fmt2(qty)} از انبار {si.warehouse.name if si.warehouse else ''}."
                         assignment.save()
                     else:
                         extra = _assign_item(item, "warehouse", request.user, request.user, status="fulfilled")
                         extra.stock_item = si
-                        extra.supplied_quantity = qty
+                        extra.supplied_quantity = base_deduction
                         extra.completed_at = timezone.now()
                         extra.notes = f"تامین شد: {_fmt2(qty)} از انبار {si.warehouse.name if si.warehouse else ''}."
                         extra.save()
@@ -1148,8 +1172,8 @@ def mobile_warehouse_draft_item_detail(request, cafe_code: str, item_id: int):
             )
             draft = d_item.draft
             name = d_item.name
-            if d_item.source_item_id:
-                src_item = d_item.source_item
+            src_item = d_item.source_item
+            if src_item is not None:
                 if _item_sent_to_ceo(src_item) is not None:
                     return Response(
                         {"detail": f"«{name}» در لیست خرید ثبت شده و برای تایید مدیرعامل ارسال شده است."},
@@ -1223,9 +1247,11 @@ def mobile_warehouse_draft_send(request, cafe_code: str):
 
     with transaction.atomic():
         draft = PurchaseDraft.objects.select_for_update().filter(cafe=cafe, created_by=request.user).first()
+        if draft is None:
+            return Response({"detail": "پیش‌نویس خرید خالی است."}, status=status.HTTP_400_BAD_REQUEST)
         draft_items = list(
             draft.items.select_related("product", "product__unit", "product__category", "source_item")
-        ) if draft else []
+        )
         if not draft_items:
             return Response({"detail": "پیش‌نویس خرید خالی است."}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -1400,9 +1426,9 @@ def mobile_warehouse_vouchers(request, cafe_code: str):
 
     # اگر انبار در درخواست مشخص نشده باشد، از انبار مقصد پیش‌فرض کالاها استخراج می‌شود
     if (v_type == "receipt" and dst_wh is None) or (v_type in ("issue", "waste") and src_wh is None):
-        first_pid = raw_items[0].get("product_id") if isinstance(raw_items[0], dict) else None
-        if str(first_pid or "").isdigit():
-            first_prod = Product.objects.select_related("destination_warehouse").filter(id=int(first_pid), cafe=cafe).first()
+        first_pid_str = str((raw_items[0].get("product_id") if isinstance(raw_items[0], dict) else None) or "")
+        if first_pid_str.isdigit():
+            first_prod = Product.objects.select_related("destination_warehouse").filter(id=int(first_pid_str), cafe=cafe).first()
             if first_prod and first_prod.destination_warehouse and first_prod.destination_warehouse.is_active and first_prod.destination_warehouse.cafe_id == cafe.id:
                 if v_type == "receipt":
                     dst_wh = first_prod.destination_warehouse
@@ -1426,20 +1452,31 @@ def mobile_warehouse_vouchers(request, cafe_code: str):
             for row in raw_items:
                 if not isinstance(row, dict):
                     raise VoucherValidationError("ساختار ردیف حواله نامعتبر است.")
-                pid = row.get("product_id")
+                pid_str = str(row.get("product_id") or "")
                 qty = _parse_decimal(str(row.get("quantity", "")))
                 row_desc = (row.get("description") or "").strip()
                 if len(row_desc) > 500:
                     raise VoucherValidationError("توضیح ردیف حواله نباید بیش از ۵۰۰ کاراکتر باشد.")
-                product = Product.objects.select_related("unit").filter(id=int(pid), cafe=cafe).first() if str(pid or "").isdigit() else None
+                product = Product.objects.select_related("unit").filter(id=int(pid_str), cafe=cafe).first() if pid_str.isdigit() else None
                 if product is None or qty is None or not qty.is_finite() or qty <= 0 or qty > Decimal("99999999"):
                     raise VoucherValidationError("محصول و مقدار معتبر برای ردیف حواله الزامی است.")
                 if product.unit is None:
                     raise VoucherValidationError(f"کالای «{product.name}» فاقد واحد شمارش است.")
+                row_unit = product.unit
+                req_unit_id = row.get("unit_id")
+                req_unit_name = (row.get("unit") or "").strip()
+                if req_unit_id and str(req_unit_id).isdigit():
+                    candidate_u = Unit.objects.filter(id=int(req_unit_id), cafe=cafe).first()
+                    if candidate_u is not None:
+                        row_unit = candidate_u
+                elif req_unit_name:
+                    candidate_u = Unit.objects.filter(name__iexact=req_unit_name, cafe=cafe).first()
+                    if candidate_u is not None:
+                        row_unit = candidate_u
                 WarehouseVoucherItem.objects.create(
                     voucher=voucher,
                     product=product,
-                    unit=product.unit,
+                    unit=row_unit,
                     base_quantity=qty,
                     description=row_desc,
                 )
@@ -1456,6 +1493,15 @@ def mobile_warehouse_vouchers(request, cafe_code: str):
 # ─────────────────────────────────────────────────────────────────────────────
 # 4. Purchasing Officer & Warehouse Self-Buy Endpoints (مسئول خرید)
 # ─────────────────────────────────────────────────────────────────────────────
+
+
+class _MobilePurchasingRow(TypedDict):
+    name: str
+    unit: str
+    total_qty: Decimal
+    sections: defaultdict[str, Decimal]
+    assignment_ids: list[int]
+    descriptions: list[str]
 
 
 @api_view(["GET"])
@@ -1489,7 +1535,7 @@ def mobile_purchasing_dashboard(request, cafe_code: str):
     else:
         qs = qs.filter(Q(assigned_to=request.user) | Q(assigned_to__isnull=True))
 
-    rows_map = defaultdict(lambda: {
+    rows_map: defaultdict[tuple[Any, str], _MobilePurchasingRow] = defaultdict(lambda: {
         "name": "",
         "unit": "",
         "total_qty": Decimal("0"),
@@ -1504,14 +1550,14 @@ def mobile_purchasing_dashboard(request, cafe_code: str):
         row["name"] = item.product.name if item.product else item.name
         row["unit"] = item.unit or "عدد"
         row["total_qty"] += item.quantity or Decimal("0")
-        origin_item = item.source_item if item.source_item_id else item
+        origin_item = item.source_item if item.source_item is not None else item
         dept = _item_section_name(origin_item.request.user)
         row["sections"][dept] += item.quantity or Decimal("0")
         row["assignment_ids"].append(a.id)
         if item.description:
             row["descriptions"].append(f"{dept}: {item.description}")
 
-    rows = []
+    rows: list[dict[str, Any]] = []
     for _key, data in rows_map.items():
         rows.append({
             "row_key": ",".join(str(x) for x in data["assignment_ids"]),
@@ -1695,7 +1741,7 @@ def mobile_purchasing_history(request, cafe_code: str):
     for a in assignments:
         dt = timezone.localtime(a.completed_at or a.assigned_at)
         item = a.item
-        origin_item = item.source_item if item.source_item_id else item
+        origin_item = item.source_item if item.source_item is not None else item
         dept = _item_section_name(origin_item.request.user)
         norm_status = "purchased" if a.status == "purchased" else "not_purchased"
         items.append({

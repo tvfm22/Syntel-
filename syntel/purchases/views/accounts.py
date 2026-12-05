@@ -233,6 +233,8 @@ def login_view(request: HttpRequest) -> HttpResponse:
 @custom_login_required
 def select_cafe(request: HttpRequest) -> HttpResponse:
     """صفحه انتخاب کافه برای کاربران ادمین"""
+    if not request.user.is_authenticated:
+        return redirect("login")
     if not (request.user.is_superuser or request.user.needs_cafe_selection):
         if request.user.cafe and request.user.cafe.is_active:
             return redirect("dashboard", cafe_code=request.user.cafe.code)
@@ -372,6 +374,16 @@ def user_list(request, cafe_code=None):
     else:
         users = User.objects.filter(cafe=cafe, is_superuser=False)
 
+    roster_stats = users.aggregate(
+        total_count=Count("id"),
+        active_count=Count("id", filter=Q(is_active=True)),
+        inactive_count=Count("id", filter=Q(is_active=False)),
+        officers_count=Count(
+            "id",
+            filter=Q(role__in=["purchasing", "warehouse"]) | Q(secondary_role__in=["purchasing", "warehouse"]),
+        ),
+    )
+
     search_query = request.GET.get("search", "").strip()
     selected_role = request.GET.get("role", "")
     officer_filter = request.GET.get("officer", "") == "1"
@@ -387,11 +399,21 @@ def user_list(request, cafe_code=None):
         officer_q = Q(role__in=["purchasing", "warehouse"]) | Q(secondary_role__in=["purchasing", "warehouse"])
         users = users.filter(officer_q)
 
+    users = users.select_related("department", "cafe")
+    total_count = users.count()
+    active_count = users.filter(is_active=True).count()
+
     return render(
         request,
         "user_list.html",
         {
             "users": users,
+            "total_count": total_count,
+            "active_count": active_count,
+            "total_users_count": roster_stats["total_count"] or 0,
+            "active_users_count": roster_stats["active_count"] or 0,
+            "inactive_users_count": roster_stats["inactive_count"] or 0,
+            "officers_count": roster_stats["officers_count"] or 0,
             "role_choices": User.ROLE_CHOICES,
             "search_query": search_query,
             "selected_role": selected_role,

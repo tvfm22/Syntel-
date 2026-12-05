@@ -51,8 +51,35 @@
         return units.map(u => `<option value="${escapeHtml(u)}" ${u === selected ? 'selected' : ''}>${escapeHtml(u)}</option>`).join('');
     }
 
+    function isMassUnit(u) {
+        const s = String(u || '').trim().toLowerCase().replace(/[\s\u200c_]/g, '');
+        return ['کیلوگرم', 'کیلوگرام', 'کیلو', 'kg', 'kgs', 'kilogram', 'گرم', 'گرمی', 'g', 'gr', 'gram'].includes(s);
+    }
+
+    function setEntryUnit(selected) {
+        const el = document.getElementById('entryUnit');
+        if (!el) return;
+        const unitVal = selected || 'عدد';
+        if (IS_REQUESTER) {
+            if (isMassUnit(unitVal)) {
+                const s = String(unitVal).trim().toLowerCase().replace(/[\s\u200c_]/g, '');
+                const normSelected = ['کیلوگرم', 'کیلوگرام', 'کیلو', 'kg', 'kgs', 'kilogram'].includes(s) ? 'کیلوگرم' : 'گرم';
+                el.innerHTML = ['کیلوگرم', 'گرم']
+                    .map(u => `<option value="${u}" ${u === normSelected ? 'selected' : ''}>${u}</option>`)
+                    .join('');
+                el.disabled = false;
+            } else {
+                el.innerHTML = buildUnitOptions(unitVal);
+                el.disabled = true;
+            }
+        } else {
+            el.innerHTML = buildUnitOptions(unitVal);
+            el.disabled = false;
+        }
+    }
+
     // Init entry unit select
-    document.getElementById('entryUnit').innerHTML = buildUnitOptions('عدد');
+    setEntryUnit('عدد');
 
     function escapeHtml(str) {
         return String(str == null ? '' : str)
@@ -290,7 +317,7 @@
         document.getElementById('entryProductId').value = item.productId || '';
         selectedProductName = item.productId ? item.name : '';
         document.getElementById('entryQuantity').value = item.quantity;
-        document.getElementById('entryUnit').innerHTML = buildUnitOptions(item.unit);
+        setEntryUnit(item.unit);
         document.getElementById('entryDescription').value = item.description || '';
 
         // Set editing mode
@@ -333,7 +360,7 @@
         if (catSel) catSel.value = '';
         catBrowseSearch = '';
         document.getElementById('entryQuantity').value = '';
-        document.getElementById('entryUnit').innerHTML = buildUnitOptions('عدد');
+        setEntryUnit('عدد');
         document.getElementById('entryDescription').value = '';
         const hint = document.getElementById('entryStockHint');
         if (hint) { hint.style.display = 'none'; hint.className = 'entry-stock-hint'; }
@@ -471,7 +498,7 @@
         selectedProductName = p.name || '';
         // دسته‌بندی خودکار از محصول پر می‌شود
         setEntryCategory(p.category_id || '', p.category || '', { silent: true });
-        document.getElementById('entryUnit').innerHTML = buildUnitOptions(p.unit || 'عدد');
+        setEntryUnit(p.unit || 'عدد');
         closeDropdown();
         document.getElementById('entryQuantity').focus();
     }
@@ -555,7 +582,7 @@
             nameInput.value = '';
             document.getElementById('entryProductId').value = '';
             selectedProductName = '';
-            document.getElementById('entryUnit').innerHTML = buildUnitOptions('عدد');
+            setEntryUnit('عدد');
             showEntryStockHint(null);
             catBrowseSearch = '';
         }
@@ -636,7 +663,7 @@
         } else if (document.getElementById('entryCategoryId').value === 'all') {
             setEntryCategory('', '', { silent: true });
         }
-        document.getElementById('entryUnit').innerHTML = buildUnitOptions(p.unit || 'عدد');
+        setEntryUnit(p.unit || 'عدد');
         closeDropdown();
         document.getElementById('entryQuantity').focus();
     }
@@ -684,7 +711,7 @@
                 // دسته قبلی نباید انتخاب‌مانده بماند
                 setEntryCategory('', '', { silent: true });
                 if (data.product.unit) {
-                    document.getElementById('entryUnit').innerHTML = buildUnitOptions(data.product.unit);
+                    setEntryUnit(data.product.unit);
                 }
                 // توضیحات کالای جدید → فیلد توضیحات درخواست در فرم اصلی
                 if (description && !document.getElementById('entryDescription').value.trim()) {

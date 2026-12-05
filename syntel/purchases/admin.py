@@ -70,7 +70,7 @@ class UserAdmin(BaseUserAdmin):
     list_filter = ('role', 'secondary_role', 'cafe', 'is_staff', 'is_active')
     list_select_related = ('cafe', 'department')
     raw_id_fields = ('department',)
-    fieldsets = BaseUserAdmin.fieldsets + (
+    fieldsets = tuple(BaseUserAdmin.fieldsets or ()) + (
         ('نقش کاربری و کافه', {'fields': ('role', 'secondary_role', 'cafe', 'department')}),
     )
     add_fieldsets = BaseUserAdmin.add_fieldsets + (

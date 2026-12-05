@@ -160,19 +160,21 @@ def unit_family(unit_name):
 
 
 def units_are_compatible(first, second):
-    """True when two unit names measure the same thing.
+    """True when two unit names or ``Unit`` instances measure the same thing.
 
     - Mass units (kg, gram) are compatible with each other.
     - Volume units (liter, mil) are compatible with each other.
     - Countable/unknown units require an exact squashed match (so 'عدد' vs 'کارتن' is False).
     """
-    fam_a, fam_b = _canonical_family(first), _canonical_family(second)
+    fam_a, fam_b = _unit_obj_family(first), _unit_obj_family(second)
     if fam_a in ('kg', 'gram') and fam_b in ('kg', 'gram'):
         return True
     if fam_a in ('liter', 'mil') and fam_b in ('liter', 'mil'):
         return True
     if fam_a is None and fam_b is None:
-        return _squash(first) == _squash(second)
+        name_a = getattr(first, 'name', first) if first is not None else ''
+        name_b = getattr(second, 'name', second) if second is not None else ''
+        return _squash(name_a) == _squash(name_b)
     return False
 
 
@@ -209,6 +211,21 @@ def unit_conversion_factor(from_unit, to_unit):
     if (from_fam, to_fam) in (('gram', 'kg'), ('mil', 'liter')):
         return Decimal('0.001'), _THOUSAND
     return Decimal('1'), Decimal('1')
+
+
+def convert_quantity(quantity, from_unit, to_unit, *, quantize_exp=Decimal('0.0001')):
+    """Convert ``quantity`` from ``from_unit`` to ``to_unit`` using :func:`unit_conversion_factor`.
+
+    Returns ``None`` if ``quantity`` is ``None``/unparseable.
+    """
+    amount = _to_decimal(quantity)
+    if amount is None:
+        return None
+    qty_factor, _ = unit_conversion_factor(from_unit, to_unit)
+    converted = amount * qty_factor
+    if quantize_exp is not None:
+        converted = converted.quantize(quantize_exp, rounding=ROUND_HALF_UP)
+    return converted
 
 
 def normalize_package_price(amount, package_size, package_unit):

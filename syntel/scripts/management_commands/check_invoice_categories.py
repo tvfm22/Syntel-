@@ -20,9 +20,12 @@ for i in items:
 print("\n\nProducts with subcategories (showing category hierarchy):")
 products_with_subcats = Product.objects.filter(category__parent__isnull=False).select_related('category__parent')[:30]
 for p in products_with_subcats:
-    print(f"  {p.id}: {p.name} -> {p.category.parent.name} > {p.category.name}")
+    parent_name = p.category.parent.name if p.category and p.category.parent else "None"
+    cat_name = p.category.name if p.category else "N/A"
+    print(f"  {p.id}: {p.name} -> {parent_name} > {cat_name}")
 
 print("\n\nProducts in main categories (no parent):")
 products_main = Product.objects.filter(category__parent__isnull=True).select_related('category')[:20]
 for p in products_main:
-    print(f"  {p.id}: {p.name} -> {p.category.name}")
+    cat_name = p.category.name if p.category else "N/A"
+    print(f"  {p.id}: {p.name} -> {cat_name}")

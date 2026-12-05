@@ -347,6 +347,15 @@
         {% endfor %}
     };
 
+    function isMassUnitName(name) {
+        var s = String(name || '').trim().toLowerCase().replace(/[\s\u200c_]/g, '');
+        return ['کیلوگرم', 'کیلوگرام', 'کیلو', 'kg', 'kgs', 'kilogram', 'گرم', 'گرمی', 'g', 'gr', 'gram'].indexOf(s) !== -1;
+    }
+
+    var MASS_UNITS = Object.keys(UNITS_MAP)
+        .filter(function (uid) { return isMassUnitName(UNITS_MAP[uid]); })
+        .map(function (uid) { return { id: uid, name: UNITS_MAP[uid] }; });
+
     var STOCK_ITEMS = [
         {% for si in stock_items %}
         { sid: {{ si.id }}, product_id: {{ si.product_id }},
@@ -452,16 +461,30 @@
         var pid = row.querySelector('.row-product-id').value;
         var unitHidden = row.querySelector('.row-unit');
         var unitDisplay = row.querySelector('.row-unit-display');
+        var unitSelect = row.querySelector('.row-unit-select');
         var p = findProduct(pid);
-        if (p && p.unit_id) {
-            unitHidden.value = String(p.unit_id);
-            unitDisplay.value = p.unit_name || UNITS_MAP[String(p.unit_id)] || '';
-        } else if (fallbackUnitId) {
-            unitHidden.value = String(fallbackUnitId);
-            unitDisplay.value = UNITS_MAP[String(fallbackUnitId)] || '';
+        var defaultUnitId = (p && p.unit_id) ? String(p.unit_id) : (fallbackUnitId ? String(fallbackUnitId) : '');
+        var chosenUnitId = defaultUnitId;
+        if (fallbackUnitId) {
+            var fbId = String(fallbackUnitId);
+            if (!defaultUnitId || fbId === defaultUnitId || (isMassUnitName(UNITS_MAP[fbId]) && isMassUnitName(UNITS_MAP[defaultUnitId]))) {
+                chosenUnitId = fbId;
+            }
+        }
+        var chosenName = chosenUnitId ? (UNITS_MAP[chosenUnitId] || (p && p.unit_name) || '') : '';
+        if (unitSelect && chosenUnitId && isMassUnitName(chosenName) && MASS_UNITS.length > 1) {
+            unitSelect.innerHTML = MASS_UNITS.map(function (u) {
+                return '<option value="' + esc(u.id) + '"' + (u.id === chosenUnitId ? ' selected' : '') + '>' + esc(u.name) + '</option>';
+            }).join('');
+            unitSelect.value = chosenUnitId;
+            unitSelect.style.display = '';
+            unitDisplay.style.display = 'none';
+            unitHidden.value = chosenUnitId;
         } else {
-            unitHidden.value = '';
-            unitDisplay.value = '';
+            if (unitSelect) unitSelect.style.display = 'none';
+            unitDisplay.style.display = '';
+            unitHidden.value = chosenUnitId;
+            unitDisplay.value = chosenName;
         }
     }
 
@@ -683,7 +706,8 @@
             '</div>' +
             '<div>' +
             '  <input type="hidden" class="row-unit" name="unit_id[]" value="">' +
-            '  <input type="text" class="row-unit-display" readonly tabindex="-1" placeholder="واحد" title="واحد تعریف‌شدهٔ کالا (غیرقابل تغییر)">' +
+            '  <input type="text" class="row-unit-display" readonly tabindex="-1" placeholder="واحد" title="واحد تعریف‌شدهٔ کالا">' +
+            '  <select class="row-unit-select" style="display:none;width:100%;height:38px;border:1.5px solid var(--border);border-radius:var(--radius-sm);padding:0 0.4rem;font:inherit;background:var(--surface,#fff);" title="انتخاب واحد (کیلوگرم / گرم)"></select>' +
             '</div>' +
             '<input type="number" class="row-qty" name="base_quantity[]" step="any" ' +
             '       min="{% if typeAdjustment %}{% else %}0{% endif %}" placeholder="{% if typeAdjustment %}جهت: + یا −{% else %}مقدار{% endif %}" required value="' + esc(data.base || '') + '">' +
@@ -702,6 +726,12 @@
             nameInput.value = data.product_name || '';
         }
         attachProductBox(row);
+        var unitSelectEl = row.querySelector('.row-unit-select');
+        if (unitSelectEl) {
+            unitSelectEl.addEventListener('change', function () {
+                row.querySelector('.row-unit').value = unitSelectEl.value;
+            });
+        }
         updateRowUnit(row, data.unit_id);
         updateRowStock(row);
         var priceEl = row.querySelector('.row-price');

@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="{% static 'vendor/fontawesome/css/all.min.css' %}">
     <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
 
-    <link rel="stylesheet" href="{% static 'css/dashboard_layout.css' %}?v=20261203d">
+    <link rel="stylesheet" href="{% static 'css/dashboard_layout.css' %}?v=20261204a">
     <link rel="stylesheet" href="{% static 'css/ui_system.css' %}?v=20261203d">
     <link rel="stylesheet" href="{% static 'css/mobile_app.css' %}?v=20261203d">
     <script src="{% static 'js/pwa.js' %}?v=20261201b" defer></script>
@@ -39,8 +39,9 @@
             </a>
         </div>
         <div class="mobile-top-bar-center">
-            <span class="mobile-app-bar-title" id="mobileAppBarTitle">{% block mobile_title %}{% endblock %}</span>
-            <div class="mobile-app-bar-brand" id="mobileAppBarBrand">
+            <span class="mobile-app-bar-title" id="mobileAppBarTitle" hidden>{% block mobile_title %}{% endblock %}</span>
+            <a href="{% if cafe_code %}{% if user.role == 'ceo' %}{% url 'all_departments_requests' cafe_code=cafe_code %}{% elif user.role == 'manager' %}{% url 'management_dashboard' cafe_code=cafe_code %}{% elif user.role == 'admin' or user.role == 'accounting' or user.role == 'finance_manager' %}{% url 'finance_dashboard' cafe_code=cafe_code %}{% elif user.role in 'kitchen,bar,counter,cashier,facilities,requester' %}{% url 'mobile_dashboard' cafe_code=cafe_code %}{% elif user.role == 'purchasing' %}{% url 'purchase_officer_dashboard' cafe_code=cafe_code %}{% elif user.role == 'warehouse' %}{% url 'warehouse_officer_dashboard' cafe_code=cafe_code %}{% else %}{% url 'dashboard' cafe_code=cafe_code %}{% endif %}{% else %}{% url 'select_cafe' %}{% endif %}"
+               class="mobile-app-bar-brand" id="mobileAppBarBrand" aria-label="Kuker">
                 <span class="mobile-brand-mark" aria-hidden="true">
                     <svg width="24" height="24" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                         <rect x="5" y="5" width="6" height="26" rx="3" fill="#0F172A"/>
@@ -48,11 +49,8 @@
                         <path d="M22.2 23.2L27 28" stroke="#0F172A" stroke-width="6" stroke-linecap="round"/>
                     </svg>
                 </span>
-                <span class="mobile-top-bar-cafe-name">{{ current_cafe.name|default:"Kuker" }}</span>
-                <span class="mobile-top-bar-date" id="mobileTopBarDate" aria-label="تاریخ امروز">
-                    <span id="mobileTopBarDateText"></span>
-                </span>
-            </div>
+                <span class="mobile-brand-wordmark">Kuker</span>
+            </a>
         </div>
         <div class="mobile-top-bar-end">
             <div class="mobile-header-actions" id="mobileHeaderActions">{% block mobile_header_actions %}{% endblock %}</div>
@@ -501,6 +499,6 @@
 
 <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
 {% endif %}
-<script src="{% static 'js/dashboard_layout.js' %}?v=20261201a"></script>
+<script src="{% static 'js/dashboard_layout.js' %}?v=20261204a"></script>
 </body>
 </html>

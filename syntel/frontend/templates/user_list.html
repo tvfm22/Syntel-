@@ -2,196 +2,86 @@
 {% load static custom_filters %}
 
 {% block title %}مدیریت کاربران - Kuker{% endblock %}
+{% block mobile_title %}مدیریت کاربران{% endblock %}
 
 {% block extra_css %}
-<style>
-.users-page .page-header {
-    background: transparent;
-    border: none;
-    box-shadow: none;
-    padding: 0.25rem 0.1rem 0.1rem;
-    margin: 0;
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 0.9rem;
-}
-.users-page .page-title {
-    font-size: 1.35rem;
-    font-weight: 800;
-    color: var(--text-primary, #0F172A);
-    letter-spacing: -0.015em;
-    margin: 0;
-    line-height: 1.3;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-.users-page .page-title i {
-    color: var(--primary, #8B5CF6);
-    font-size: 1.1rem;
-}
-.users-page .user-tabs {
-    flex: 0 0 auto;
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    padding: 3px;
-    border-radius: 11px;
-    background: var(--gray-100, #F1F5F9);
-    flex-wrap: wrap;
-    border: none;
-}
-.users-page .user-tab {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.4rem;
-    padding: 0.36rem 0.85rem;
-    border-radius: 8px;
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: var(--text-secondary, #64748B);
-    text-decoration: none;
-    white-space: nowrap;
-    transition: all 0.15s ease;
-}
-.users-page .user-tab:hover {
-    color: var(--text-primary, #0F172A);
-}
-.users-page .user-tab.active {
-    background: var(--bg-card, #FFFFFF);
-    color: var(--primary-dark, #7C3AED);
-    font-weight: 700;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
-}
-.users-page .search-input {
-    width: 100%;
-    height: 36px;
-    padding: 0 2.15rem 0 0.85rem;
-    border: 1px solid var(--border-default, #E2E8F0);
-    border-radius: 10px;
-    background: var(--gray-50, #F8FAFC);
-    font-family: 'Vazir', sans-serif;
-    font-size: 0.8rem;
-    color: var(--text-primary, #0F172A);
-}
-.users-page .search-input:focus {
-    outline: none;
-    background: var(--bg-card, #FFFFFF);
-    border-color: var(--primary, #8B5CF6);
-    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.12);
-}
-.user-cell {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-}
-.u-avatar {
-    width: 36px;
-    height: 36px;
-    flex-shrink: 0;
-    border-radius: 50%;
-    background: rgba(139, 92, 246, 0.10);
-    border: 1px solid rgba(139, 92, 246, 0.24);
-    color: var(--primary-dark, #7C3AED);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: 800;
-    font-size: 0.88rem;
-}
-.user-name {
-    font-size: 0.88rem;
-    font-weight: 700;
-    color: var(--text-primary, #0F172A);
-    line-height: 1.35;
-}
-.user-handle {
-    font-size: 0.74rem;
-    color: var(--text-muted, #94A3B8);
-    direction: ltr;
-    text-align: right;
-}
-.role-badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.2rem 0.62rem;
-    border-radius: 999px;
-    font-size: 0.72rem;
-    font-weight: 700;
-    white-space: nowrap;
-    border: 1px solid transparent;
-}
-.role-requester      { background: var(--gray-100, #F1F5F9); color: #475569; border-color: #E2E8F0; }
-.role-purchasing     { background: #FFF7ED; color: #C2410C; border-color: #FED7AA; }
-.role-warehouse      { background: #ECFDF5; color: #047857; border-color: #D1FAE5; }
-.role-admin          { background: rgba(139, 92, 246, 0.10); color: #7C3AED; border-color: rgba(139, 92, 246, 0.28); }
-.role-manager        { background: #EFF6FF; color: #2563EB; border-color: #BFDBFE; }
-.role-accounting     { background: #ECFEFF; color: #0E7490; border-color: #A5F3FC; }
-.role-finance_manager{ background: #ECFDF5; color: #065F46; border-color: #A7F3D0; }
-.role-ceo            { background: rgba(139, 92, 246, 0.12); color: #6D28D9; border-color: rgba(139, 92, 246, 0.30); }
-.user-actions {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-}
-@media (max-width: 960px) {
-    .users-filter-form {
-        width: 100%;
-    }
-}
-</style>
+<link rel="stylesheet" href="{% static 'css/user_list.css' %}?v=20261204d">
 {% endblock %}
 
 {% block content %}
 <div class="ui-page users-page">
-    <header class="page-header">
-        <div class="ui-heading">
-            <h1 class="page-title"><i class="fas fa-users-cog"></i> مدیریت کاربران</h1>
-            <p class="ui-subtitle">
-                <span>مدیریت حساب‌های کاربری، نقش‌های سازمانی و تخصیص بخش‌ها</span>
-                {% if officer_filter or search_query or selected_role %}
-                <span class="ui-subtitle-dot"></span>
-                <span style="color:var(--primary-dark);font-weight:700;">فیلتر فعال</span>
-                {% endif %}
-            </p>
+    <!-- 1. Architectural Masthead -->
+    <header class="pl-masthead">
+        <div class="pl-masthead-copy">
+            <h1 class="pl-title">مدیریت کاربران</h1>
+            <p class="pl-subtitle">کنترل دسترسی‌ها، نقش‌های عملیاتی و تخصیص شعب و بخش‌ها</p>
         </div>
-        <div class="ui-topbar-actions">
-            <a href="{% url 'department_list' cafe_code=cafe_code %}" class="ui-btn ui-btn-ghost"
+        <div class="pl-masthead-actions">
+            <a href="{% url 'department_list' cafe_code=cafe_code %}" class="pl-link-secondary"
                title="تعریف، ویرایش یا حذف بخش‌های کاربران درخواست‌دهنده">
-                <i class="fas fa-building"></i>
-                <span>بخش‌ها</span>
+                <i class="fas fa-building" aria-hidden="true"></i>
+                <span>مدیریت بخش‌ها</span>
             </a>
-            <a href="{% url 'user_create' cafe_code=cafe_code %}" class="ui-btn ui-btn-primary">
-                <i class="fas fa-user-plus"></i>
+            <a href="{% url 'user_create' cafe_code=cafe_code %}" class="pl-cta">
+                <i class="fas fa-user-plus" aria-hidden="true"></i>
                 <span>کاربر جدید</span>
             </a>
         </div>
     </header>
 
-    <div class="ui-controls-card">
-        <div class="ui-controls-row">
-            <nav class="user-tabs" aria-label="نوع نمایش کاربران">
-                <a href="{% url 'user_list' cafe_code=cafe_code %}" class="user-tab{% if not officer_filter %} active{% endif %}">
-                    <i class="fas fa-users"></i> همه کاربران
-                </a>
-                <a href="{% url 'user_list' cafe_code=cafe_code %}?officer=1"
-                   class="user-tab{% if officer_filter %} active{% endif %}"
-                   title="مسئول خرید، مسئول انبار یا مسئول خرید و انبار (نقش دوم)">
-                    <i class="fas fa-user-cog"></i> مسئولان خرید و انبار
-                </a>
-            </nav>
+    <!-- 2. Editorial KPI Ledger -->
+    <section class="pl-ledger" aria-label="خلاصه وضعیت کاربران">
+        <a href="{% url 'user_list' cafe_code=cafe_code %}" class="pl-ledger-item">
+            <span class="pl-ledger-label">کل کاربران</span>
+            <div class="pl-ledger-value">
+                <span>{{ total_users_count|default:0|number_format }}</span>
+                <span class="pl-ledger-unit">نفر</span>
+            </div>
+            <span class="pl-ledger-note">کل حساب‌های تعریف‌شده</span>
+        </a>
 
-            <form method="GET" class="users-filter-form" style="display:flex;align-items:center;flex-wrap:wrap;gap:0.55rem;flex:1;justify-content:flex-end;">
+        <div class="pl-ledger-item">
+            <span class="pl-ledger-label">حساب‌های فعال</span>
+            <div class="pl-ledger-value is-ok">
+                <span>{{ active_users_count|default:0|number_format }}</span>
+                <span class="pl-ledger-unit">نفر</span>
+            </div>
+            <span class="pl-ledger-note">مجاز به ورود و ثبت عملیات</span>
+        </div>
+
+        <div class="pl-ledger-item">
+            <span class="pl-ledger-label">حساب‌های غیرفعال</span>
+            <div class="pl-ledger-value {% if inactive_users_count %}is-warn{% endif %}">
+                <span>{{ inactive_users_count|default:0|number_format }}</span>
+                <span class="pl-ledger-unit">نفر</span>
+            </div>
+            <span class="pl-ledger-note">دسترسی موقتاً متوقف شده</span>
+        </div>
+
+        <a href="{% url 'user_list' cafe_code=cafe_code %}?officer=1" class="pl-ledger-item">
+            <span class="pl-ledger-label">مسئولان خرید و انبار</span>
+            <div class="pl-ledger-value is-accent">
+                <span>{{ officers_count|default:0|number_format }}</span>
+                <span class="pl-ledger-unit">نفر</span>
+            </div>
+            <span class="pl-ledger-note">مسئولان عملیاتی خرید و انبار</span>
+        </a>
+    </section>
+
+    <!-- 3. Filter & Search Control Bar -->
+    <section class="ux-filter-panel" aria-label="ابزار جستجو و فیلتر کاربران">
+        <div class="ux-filter-top">
+            <form method="GET" class="users-filter-form" id="usersFilterForm" role="search">
                 {% if officer_filter %}<input type="hidden" name="officer" value="1">{% endif %}
-                <div class="ui-search" style="max-width:280px;">
-                    <i class="fas fa-search"></i>
-                    <input type="text" name="search" value="{{ search_query }}"
-                           placeholder="جستجو در کاربران..." class="search-input" aria-label="جستجو">
+                <div class="ux-search-field">
+                    <i class="fas fa-search ux-search-icon" aria-hidden="true"></i>
+                    <input type="search" name="search" id="userSearchInput" value="{{ search_query }}"
+                           placeholder="جستجوی نام یا نام کاربری و فشردن Enter..."
+                           class="search-input" aria-label="جستجوی نام یا نام کاربری">
+                    <kbd class="ux-kbd-hint" aria-hidden="true">/</kbd>
                 </div>
-                <select name="role" class="ui-select" aria-label="فیلتر نقش">
+
+                <select name="role" class="ux-select{% if selected_role %} is-filtered{% endif %}" id="userRoleSelect" aria-label="فیلتر بر اساس نقش">
                     <option value="">همه نقش‌ها</option>
                     {% for role_value, role_name in role_choices %}
                     <option value="{{ role_value }}" {% if role_value == selected_role %}selected{% endif %}>
@@ -199,115 +89,172 @@
                     </option>
                     {% endfor %}
                 </select>
-                <button type="submit" class="ui-btn ui-btn-primary">
-                    <i class="fas fa-search"></i>
-                    <span>جستجو</span>
-                </button>
-                {% if search_query or selected_role %}
-                <a href="{% url 'user_list' cafe_code=cafe_code %}{% if officer_filter %}?officer=1{% endif %}" class="ui-btn ui-btn-danger-soft">
-                    <i class="fas fa-xmark"></i>
-                    <span>پاک‌کردن</span>
+            </form>
+
+            <div class="ux-toolbar-controls">
+                <nav class="user-tabs" aria-label="نوع نمایش کاربران">
+                    <a href="{% url 'user_list' cafe_code=cafe_code %}"
+                       class="user-tab{% if not officer_filter %} active{% endif %}"
+                       {% if not officer_filter %}aria-current="page"{% endif %}>
+                        <span>همه کاربران</span>
+                        <span class="user-tab-badge">{{ total_users_count|default:0|number_format }}</span>
+                    </a>
+                    <a href="{% url 'user_list' cafe_code=cafe_code %}?officer=1"
+                       class="user-tab{% if officer_filter %} active{% endif %}"
+                       {% if officer_filter %}aria-current="page"{% endif %}
+                       title="مسئول خرید، مسئول انبار یا مسئول خرید و انبار (نقش دوم)">
+                        <span>مسئولان خرید و انبار</span>
+                        <span class="user-tab-badge">{{ officers_count|default:0|number_format }}</span>
+                    </a>
+                </nav>
+
+                {% if search_query or selected_role or officer_filter %}
+                <a href="{% url 'user_list' cafe_code=cafe_code %}" class="ux-reset-link" title="حذف همه فیلترها">
+                    <i class="fas fa-rotate-right" aria-hidden="true"></i>
+                    <span>حذف فیلترها</span>
                 </a>
                 {% endif %}
-            </form>
+            </div>
         </div>
-    </div>
 
-    {% if users %}
-    <section class="ui-table-card">
-        <div class="ui-card-head">
-            <h2 class="ui-card-title">
-                <i class="fas fa-user-friends"></i>
-                <span>لیست کاربران سیستم</span>
-            </h2>
-            <span class="ui-pill is-muted ui-num">{{ users|length|number_format }} کاربر</span>
+        {% if search_query or selected_role or officer_filter %}
+        <div class="ux-active-filters" aria-live="polite">
+            <div class="ux-chips-group">
+                {% if officer_filter %}
+                <span class="ux-filter-chip">دسته: مسئولان خرید و انبار</span>
+                {% endif %}
+                {% if search_query %}
+                <span class="ux-filter-chip">جستجو: «{{ search_query }}»</span>
+                {% endif %}
+                {% if selected_role %}
+                <span class="ux-filter-chip">نقش: {{ selected_role }}</span>
+                {% endif %}
+            </div>
+            <span class="ux-result-live">{{ users|length|number_format }} نتیجه یافت شد</span>
         </div>
-        <div class="ui-table-scroll">
-            <table class="data-table ui-table">
+        {% endif %}
+    </section>
+
+    <!-- 4. Primary Data-Dense Table -->
+    <section class="ux-table-card" aria-label="جدول کاربران سیستم">
+        {% if users %}
+        <div class="ux-table-scroll">
+            <table class="data-table ux-table">
                 <thead>
                     <tr>
-                        <th>کاربر</th>
-                        <th>نقش</th>
-                        <th>بخش</th>
-                        <th>کافه</th>
-                        <th>وضعیت</th>
-                        <th>تاریخ عضویت</th>
-                        <th style="text-align:left;">عملیات</th>
+                        <th scope="col">کاربر</th>
+                        <th scope="col">نقش سازمانی</th>
+                        <th scope="col">شعبه و بخش</th>
+                        <th scope="col">وضعیت</th>
+                        <th scope="col">تاریخ عضویت</th>
+                        <th scope="col" class="col-actions">عملیات</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for user in users %}
                     <tr>
                         <td>
-                            <div class="user-cell">
-                                <div class="u-avatar">
+                            <button type="button"
+                                    class="ux-user-trigger"
+                                    data-open-drawer
+                                    data-name="{{ user.get_full_name|default:user.username }}"
+                                    data-username="@{{ user.username }}"
+                                    data-initial="{{ user.first_name|first|default:user.username|first|upper }}"
+                                    data-role="{{ user.get_role_display }}"
+                                    data-secondary-role="{% if user.secondary_role %}{{ user.get_secondary_role_display }}{% endif %}"
+                                    data-cafe="{% if user.cafe %}{{ user.cafe.name }}{% else %}همه کافه‌ها (مشترک){% endif %}"
+                                    data-department="{% if user.department %}{{ user.department.name }}{% else %}تعیین نشده{% endif %}"
+                                    data-status="{% if user.is_active %}فعال{% else %}غیرفعال{% endif %}"
+                                    data-joined="{{ user.date_joined|date:'Y/m/d' }}"
+                                    data-edit-url="{% url 'user_update' cafe_code=cafe_code user_id=user.id %}"
+                                    data-reset-url="{% url 'user_reset_password' cafe_code=cafe_code user_id=user.id %}"
+                                    data-delete-url="{% if user != request.user %}{% url 'user_delete' cafe_code=cafe_code user_id=user.id %}{% endif %}"
+                                    data-impersonate-url="{% if user != request.user %}{% url 'user_impersonate' cafe_code=cafe_code user_id=user.id %}{% endif %}"
+                                    aria-label="مشاهده جزئیات {{ user.get_full_name|default:user.username }}">
+                                <span class="u-avatar{% if not user.is_active %} is-inactive{% endif %}" aria-hidden="true">
                                     {{ user.first_name|first|default:user.username|first|upper }}
-                                </div>
-                                <div>
-                                    <div class="user-name">{{ user.get_full_name|default:user.username }}</div>
-                                    <div class="user-handle">@{{ user.username }}</div>
-                                    {% if user.cafe is None %}
-                                    <span class="ui-pill is-accent" style="margin-top:0.25rem;font-size:0.68rem;">
-                                        <i class="fas fa-globe"></i> مشترک بین کافه‌ها
-                                    </span>
-                                    {% endif %}
-                                </div>
-                            </div>
-                        </td>
-                        <td>
-                            <span class="role-badge role-{{ user.role }}">{{ user.get_role_display }}</span>
-                            {% if user.secondary_role %}
-                            <div style="margin-top:0.25rem;">
-                                <span class="ui-pill is-ok" style="font-size:0.68rem;">
-                                    <i class="fas fa-plus" style="font-size:0.6rem;"></i> {{ user.get_secondary_role_display }}
                                 </span>
+                                <span>
+                                    <span class="user-name">
+                                        {{ user.get_full_name|default:user.username }}
+                                        {% if user == request.user %}
+                                        <span class="ux-self-pill">حساب شما</span>
+                                        {% endif %}
+                                    </span>
+                                    <span class="user-handle">@{{ user.username }}</span>
+                                </span>
+                            </button>
+                        </td>
+
+                        <td data-label="نقش سازمانی">
+                            <div class="ux-role-group">
+                                <span class="ux-role-badge role-{{ user.role }}">{{ user.get_role_display }}</span>
+                                {% if user.secondary_role %}
+                                <span class="ux-role-secondary">
+                                    <i class="fas fa-plus" aria-hidden="true"></i>
+                                    <span>{{ user.get_secondary_role_display }}</span>
+                                </span>
+                                {% endif %}
                             </div>
-                            {% endif %}
                         </td>
-                        <td>
-                            {% if user.department %}
-                            <span class="ui-chip">{{ user.department.name }}</span>
-                            {% else %}
-                            <span style="color:var(--text-muted);">—</span>
-                            {% endif %}
+
+                        <td data-label="شعبه و بخش">
+                            <div class="ux-org-stack">
+                                {% if user.cafe %}
+                                <span class="ux-org-cafe">{{ user.cafe.name }}</span>
+                                {% else %}
+                                <span class="ux-org-cafe is-global">همه کافه‌ها</span>
+                                {% endif %}
+                                {% if user.department %}
+                                <span class="ux-org-dept">{{ user.department.name }}</span>
+                                {% endif %}
+                            </div>
                         </td>
-                        <td>
-                            {% if user.cafe %}
-                            <span style="font-size:0.83rem;font-weight:600;">{{ user.cafe.name }}</span>
-                            {% else %}
-                            <span class="ui-pill is-accent"><i class="fas fa-globe"></i> همه کافه‌ها</span>
-                            {% endif %}
-                        </td>
-                        <td>
-                            <span class="ui-pill {% if user.is_active %}is-ok{% else %}is-muted{% endif %}">
-                                <span class="ui-dot"></span>
-                                {% if user.is_active %}فعال{% else %}غیرفعال{% endif %}
+
+                        <td data-label="وضعیت">
+                            <span class="ux-status-badge {% if user.is_active %}is-active{% else %}is-inactive{% endif %}">
+                                <i class="fas {% if user.is_active %}fa-circle-check{% else %}fa-circle-pause{% endif %}" aria-hidden="true"></i>
+                                <span>{% if user.is_active %}فعال{% else %}غیرفعال{% endif %}</span>
                             </span>
                         </td>
-                        <td class="ui-num" style="color:var(--text-secondary);font-size:0.8rem;">{{ user.date_joined|date:"Y/m/d" }}</td>
-                        <td style="text-align:left;">
+
+                        <td data-label="تاریخ عضویت">
+                            <span class="ux-date">{{ user.date_joined|date:"Y/m/d" }}</span>
+                        </td>
+
+                        <td class="col-actions">
                             <div class="user-actions">
                                 {% if user != request.user %}
-                                <form method="post" action="{% url 'user_impersonate' cafe_code=cafe_code user_id=user.id %}"
-                                      style="display:inline;" title="ورود با این کاربر">
+                                <form method="post"
+                                      action="{% url 'user_impersonate' cafe_code=cafe_code user_id=user.id %}"
+                                      class="ux-inline-form">
                                     {% csrf_token %}
-                                    <button type="submit" class="ui-row-action" style="color:var(--ui-ok);">
-                                        <i class="fas fa-right-to-bracket"></i> ورود
+                                    <button type="submit" class="ux-icon-btn is-impersonate"
+                                            title="ورود با حساب {{ user.get_full_name|default:user.username }}"
+                                            aria-label="ورود با حساب {{ user.get_full_name|default:user.username }}">
+                                        <i class="fas fa-right-to-bracket" aria-hidden="true"></i>
+                                        <span>ورود</span>
                                     </button>
                                 </form>
                                 {% endif %}
-                                <a href="{% url 'user_update' cafe_code=cafe_code user_id=user.id %}" class="ui-row-action"
-                                   title="ویرایش کاربر">
-                                    <i class="fas fa-pen"></i> ویرایش
+                                <a href="{% url 'user_update' cafe_code=cafe_code user_id=user.id %}"
+                                   class="ux-icon-btn" title="ویرایش کاربر"
+                                   aria-label="ویرایش {{ user.get_full_name|default:user.username }}">
+                                    <i class="fas fa-pen" aria-hidden="true"></i>
+                                    <span>ویرایش</span>
                                 </a>
-                                <a href="{% url 'user_reset_password' cafe_code=cafe_code user_id=user.id %}" class="ui-row-action"
-                                   title="تنظیم مجدد رمز عبور">
-                                    <i class="fas fa-key"></i> رمز
+                                <a href="{% url 'user_reset_password' cafe_code=cafe_code user_id=user.id %}"
+                                   class="ux-icon-btn" title="تغییر رمز عبور"
+                                   aria-label="تغییر رمز عبور {{ user.get_full_name|default:user.username }}">
+                                    <i class="fas fa-key" aria-hidden="true"></i>
+                                    <span>رمز</span>
                                 </a>
                                 {% if user != request.user %}
-                                <a href="{% url 'user_delete' cafe_code=cafe_code user_id=user.id %}" class="ui-row-action is-danger"
-                                   title="حذف کاربر">
-                                    <i class="fas fa-trash-can"></i> حذف
+                                <a href="{% url 'user_delete' cafe_code=cafe_code user_id=user.id %}"
+                                   class="ux-icon-btn is-danger" title="حذف کاربر"
+                                   aria-label="حذف {{ user.get_full_name|default:user.username }}">
+                                    <i class="fas fa-trash-can" aria-hidden="true"></i>
+                                    <span>حذف</span>
                                 </a>
                                 {% endif %}
                             </div>
@@ -317,18 +264,178 @@
                 </tbody>
             </table>
         </div>
-    </section>
-    {% else %}
-    <section class="ui-table-card">
-        <div class="ui-empty">
-            <i class="fas fa-user-slash"></i>
-            <div style="font-size:0.95rem;font-weight:700;color:var(--text-primary);margin-bottom:0.25rem;">هیچ کاربری یافت نشد</div>
-            <p style="margin:0 0 1rem;">هیچ کاربری با معیارهای جستجوی شما یافت نشد.</p>
-            <a href="{% url 'user_create' cafe_code=cafe_code %}" class="ui-btn ui-btn-primary">
-                <i class="fas fa-user-plus"></i> افزودن اولین کاربر
+        {% else %}
+        <div class="ux-empty-state" role="status" aria-live="polite">
+            <div class="ux-empty-icon" aria-hidden="true">
+                <i class="fas fa-user-slash"></i>
+            </div>
+            {% if search_query or selected_role or officer_filter %}
+            <h2 class="ux-empty-title">هیچ کاربری با این فیلتر یافت نشد</h2>
+            <p class="ux-empty-text">نام کاربری دیگری امتحان کنید یا فیلتر نقش را روی «همه نقش‌ها» قرار دهید.</p>
+            <a href="{% url 'user_list' cafe_code=cafe_code %}" class="ux-btn ux-btn-secondary">
+                <i class="fas fa-rotate-right" aria-hidden="true"></i>
+                <span>نمایش همه کاربران</span>
             </a>
+            {% else %}
+            <h2 class="ux-empty-title">هنوز کاربری در این شعبه ثبت نشده است</h2>
+            <p class="ux-empty-text">با تعریف اولین کاربر، دسترسی اعضای تیم را به بخش‌های خرید، انبار و مالی مدیریت کنید.</p>
+            <a href="{% url 'user_create' cafe_code=cafe_code %}" class="ux-btn ux-btn-primary">
+                <i class="fas fa-user-plus" aria-hidden="true"></i>
+                <span>افزودن اولین کاربر</span>
+            </a>
+            {% endif %}
         </div>
+        {% endif %}
     </section>
-    {% endif %}
 </div>
+
+<!-- 5. App Shell Slide-Over Detail Panel -->
+<div class="ux-drawer-backdrop" id="userDrawerBackdrop" aria-hidden="true"></div>
+<aside class="ux-drawer" id="userDetailDrawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" aria-hidden="true">
+    <div class="ux-drawer-head">
+        <h2 class="ux-drawer-title" id="drawerTitle">جزئیات حساب کاربری</h2>
+        <button type="button" class="ux-drawer-close" id="userDrawerClose" aria-label="بستن پنل جزئیات">
+            <i class="fas fa-xmark" aria-hidden="true"></i>
+        </button>
+    </div>
+    <div class="ux-drawer-body">
+        <div class="ux-drawer-profile">
+            <div class="ux-drawer-avatar" id="drawerAvatar" aria-hidden="true"></div>
+            <div>
+                <div class="user-name" id="drawerName"></div>
+                <div class="user-handle" id="drawerUsername"></div>
+            </div>
+        </div>
+        <dl class="ux-drawer-dl">
+            <div class="ux-drawer-row"><dt>نقش اصلی</dt><dd id="drawerRole"></dd></div>
+            <div class="ux-drawer-row" id="drawerSecondaryRow"><dt>نقش دوم</dt><dd id="drawerSecondaryRole"></dd></div>
+            <div class="ux-drawer-row"><dt>شعبه</dt><dd id="drawerCafe"></dd></div>
+            <div class="ux-drawer-row"><dt>بخش</dt><dd id="drawerDept"></dd></div>
+            <div class="ux-drawer-row"><dt>وضعیت حساب</dt><dd id="drawerStatus"></dd></div>
+            <div class="ux-drawer-row"><dt>تاریخ عضویت</dt><dd id="drawerJoined" class="ux-date"></dd></div>
+        </dl>
+    </div>
+    <div class="ux-drawer-foot">
+        <a href="#" class="ux-btn ux-btn-primary" id="drawerEditBtn">
+            <i class="fas fa-pen" aria-hidden="true"></i>
+            <span>ویرایش کاربر</span>
+        </a>
+        <a href="#" class="ux-btn ux-btn-secondary" id="drawerResetBtn">
+            <i class="fas fa-key" aria-hidden="true"></i>
+            <span>تغییر رمز</span>
+        </a>
+        <form method="post" action="#" id="drawerImpersonateForm">
+            {% csrf_token %}
+            <button type="submit" class="ux-btn ux-btn-secondary">
+                <i class="fas fa-right-to-bracket" aria-hidden="true"></i>
+                <span>ورود با حساب</span>
+            </button>
+        </form>
+        <a href="#" class="ux-btn ux-btn-danger-soft" id="drawerDeleteBtn">
+            <i class="fas fa-trash-can" aria-hidden="true"></i>
+            <span>حذف کاربر</span>
+        </a>
+    </div>
+</aside>
+
+<script>
+(function () {
+    const searchInput = document.getElementById('userSearchInput');
+    const roleSelect = document.getElementById('userRoleSelect');
+    const filterForm = document.getElementById('usersFilterForm');
+    const filterSubmit = document.getElementById('usersFilterSubmit');
+
+    if (roleSelect && filterForm) {
+        roleSelect.addEventListener('change', function () {
+            if (filterSubmit) filterSubmit.classList.add('is-loading');
+            filterForm.submit();
+        });
+    }
+    if (filterForm && filterSubmit) {
+        filterForm.addEventListener('submit', function () {
+            filterSubmit.classList.add('is-loading');
+        });
+    }
+
+    // Keyboard shortcut: '/' focuses search input
+    document.addEventListener('keydown', function (e) {
+        if (e.key === '/' && document.activeElement && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+            if (searchInput) {
+                e.preventDefault();
+                searchInput.focus();
+            }
+        }
+    });
+
+    // Slide-over Detail Drawer with Escape & focus return
+    const drawer = document.getElementById('userDetailDrawer');
+    const backdrop = document.getElementById('userDrawerBackdrop');
+    const closeBtn = document.getElementById('userDrawerClose');
+    let lastTrigger = null;
+
+    function openDrawer(btn) {
+        lastTrigger = btn;
+        document.getElementById('drawerAvatar').textContent = btn.dataset.initial || '?';
+        document.getElementById('drawerName').textContent = btn.dataset.name || '';
+        document.getElementById('drawerUsername').textContent = btn.dataset.username || '';
+        document.getElementById('drawerRole').textContent = btn.dataset.role || '';
+        document.getElementById('drawerCafe').textContent = btn.dataset.cafe || '';
+        document.getElementById('drawerDept').textContent = btn.dataset.department || '';
+        document.getElementById('drawerStatus').textContent = btn.dataset.status || '';
+        document.getElementById('drawerJoined').textContent = btn.dataset.joined || '';
+
+        const secRow = document.getElementById('drawerSecondaryRow');
+        if (btn.dataset.secondaryRole) {
+            document.getElementById('drawerSecondaryRole').textContent = btn.dataset.secondaryRole;
+            secRow.style.display = 'flex';
+        } else {
+            secRow.style.display = 'none';
+        }
+
+        document.getElementById('drawerEditBtn').href = btn.dataset.editUrl || '#';
+        document.getElementById('drawerResetBtn').href = btn.dataset.resetUrl || '#';
+
+        const impForm = document.getElementById('drawerImpersonateForm');
+        if (btn.dataset.impersonateUrl) {
+            impForm.action = btn.dataset.impersonateUrl;
+            impForm.style.display = 'flex';
+        } else {
+            impForm.style.display = 'none';
+        }
+
+        const delBtn = document.getElementById('drawerDeleteBtn');
+        if (btn.dataset.deleteUrl) {
+            delBtn.href = btn.dataset.deleteUrl;
+            delBtn.style.display = 'inline-flex';
+        } else {
+            delBtn.style.display = 'none';
+        }
+
+        backdrop.classList.add('is-open');
+        drawer.classList.add('is-open');
+        backdrop.setAttribute('aria-hidden', 'false');
+        drawer.setAttribute('aria-hidden', 'false');
+        closeBtn.focus();
+    }
+
+    function closeDrawer() {
+        backdrop.classList.remove('is-open');
+        drawer.classList.remove('is-open');
+        backdrop.setAttribute('aria-hidden', 'true');
+        drawer.setAttribute('aria-hidden', 'true');
+        if (lastTrigger) lastTrigger.focus();
+    }
+
+    document.querySelectorAll('[data-open-drawer]').forEach(function (btn) {
+        btn.addEventListener('click', function () { openDrawer(btn); });
+    });
+    if (closeBtn) closeBtn.addEventListener('click', closeDrawer);
+    if (backdrop) backdrop.addEventListener('click', closeDrawer);
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && drawer && drawer.classList.contains('is-open')) {
+            closeDrawer();
+        }
+    });
+})();
+</script>
 {% endblock %}

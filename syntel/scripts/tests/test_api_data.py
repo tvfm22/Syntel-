@@ -43,8 +43,8 @@ for p in products[:5]:
 
 # 3. تست فیلتر دسته‌بندی
 print("\n4️⃣ تست فیلتر دسته‌بندی:")
-if categories.exists():
-    test_cat = categories.first()
+test_cat = categories.first()
+if test_cat is not None:
     filtered_products = products.filter(category=test_cat)
     print(f"   دسته '{test_cat.name}': {filtered_products.count()} محصول")
     for p in filtered_products[:3]:

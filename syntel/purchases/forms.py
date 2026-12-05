@@ -25,4 +25,4 @@ class PurchaseItemForm(forms.ModelForm):
 class PurchaseRequestForm(forms.ModelForm):
     class Meta:
         model = PurchaseRequest
-        fields = []
+        fields: list[str] = []

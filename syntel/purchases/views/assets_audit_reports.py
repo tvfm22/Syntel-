@@ -9,6 +9,7 @@ from decimal import Decimal
 import io
 import json
 import os
+from typing import Any
 
 from django.conf import settings
 from django.contrib import messages
@@ -1016,6 +1017,8 @@ def _build_valuation_data(request, current_cafe: Cafe) -> dict:
         .only('department_id', 'asset_id', 'purchase_price', 'asset__estimated_unit_value')
     )
     for u in serialized_units:
+        if u.department_id is None:
+            continue
         key = (u.department_id, u.asset_id)
         val = u.purchase_price if u.purchase_price and u.purchase_price > 0 else (u.asset.estimated_unit_value or Decimal('0'))
         unit_values_map[key] += Decimal(val)
@@ -1200,7 +1203,7 @@ def _build_variance_data(request, cafe: Cafe) -> dict:
                 'audit': item.audit,
                 'department_name': item.audit.department.name,
                 'asset_name': item.asset.name,
-                'asset_tag': item.asset_unit.asset_tag if item.asset_unit_id else '',
+                'asset_tag': item.asset_unit.asset_tag if item.asset_unit is not None else '',
                 'audit_date_jalali': _format_jalali_date(item.audit.created_at),
                 'expected_text': exp_txt,
                 'counted_text': cnt_txt,
@@ -1400,7 +1403,7 @@ def asset_report_valuation_export(request, fmt: str):
         ])
         excel_rows = []
         for idx, r in enumerate(data['rows'], start=1):
-            row = [idx]
+            row: list[Any] = [idx]
             if show_cafe:
                 row.append(r['cafe_name'])
             row.extend([
@@ -1557,7 +1560,7 @@ def asset_report_variance_export(request, fmt: str):
         ]
         for idx, r in enumerate(data['rows'], start=1)
     ]
-    summary = [
+    pdf_summary: list[str] = [
         '',
         '',
         'جمع کل',
@@ -1575,7 +1578,7 @@ def asset_report_variance_export(request, fmt: str):
         headers=pdf_headers,
         rows=pdf_rows,
         col_weights=[0.5, 1.1, 1.4, 2.2, 1.2, 1.2, 1.3, 1.3, 1.8],
-        summary_row=summary,
+        summary_row=pdf_summary,
     )
 
 

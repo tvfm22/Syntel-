@@ -5,844 +5,16 @@
 {% block mobile_title %}مدیریت محصولات{% endblock %}
 {% block mobile_header_actions %}
 <a href="{% url 'product_create' cafe_code=cafe_code %}" class="mobile-header-btn" aria-label="محصول جدید" title="محصول جدید">
-    <i class="fas fa-plus"></i>
+    <i class="fas fa-plus" aria-hidden="true"></i>
 </a>
 {% endblock %}
 
 {% block extra_css %}
-<style>
-    /* ==========================================================================
-       Product Management — Architectural Catalog Workspace
-       Built with gemini-frontend-design discipline & Kuker design tokens
-       Strict 3-size body scale (13px / 15px / 22px) + exempt H1
-       ========================================================================== */
-    .pl-workspace {
-        --pl-ink: #0F172A;
-        --pl-ink-2: #334155;
-        --pl-muted: #475569;
-        --pl-surface: #FFFFFF;
-        --pl-surface-subtle: #F8FAFC;
-        --pl-surface-hover: #F5F3FF;
-        --pl-line: #E2E8F0;
-        --pl-line-soft: #EEF2F6;
-        --pl-accent: #7C3AED;
-        --pl-accent-hover: #6D28D9;
-        --pl-accent-tint: rgba(124, 58, 237, 0.08);
-        --pl-ok: #047857;
-        --pl-ok-bg: #ECFDF5;
-        --pl-ok-line: #A7F3D0;
-        --pl-warn: #B45309;
-        --pl-warn-bg: #FFFBEB;
-        --pl-danger: #B91C1C;
-        --pl-danger-bg: #FEF2F2;
-        --pl-ease: cubic-bezier(0.22, 1, 0.36, 1);
-
-        /* Strict 3-size body scale (minimum 13px everywhere) */
-        --pl-fs-lg: 1.375rem;   /* 22px — KPI figures */
-        --pl-fs-body: 0.9375rem;/* 15px — Product names, prices, primary copy */
-        --pl-fs-sm: 0.8125rem;  /* 13px — Controls, headers, metadata, actions */
-
-        max-width: 1320px;
-        margin: 0 auto;
-        padding: 0.35rem 0 3.5rem;
-        display: flex;
-        flex-direction: column;
-        gap: 1.5rem;
-        color: var(--pl-ink);
-    }
-
-    /* ── 1. Architectural Masthead ── */
-    .pl-masthead {
-        display: flex;
-        align-items: flex-end;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 1rem 1.5rem;
-        padding-bottom: 1.25rem;
-        border-bottom: 1px solid var(--pl-line);
-    }
-
-    .pl-masthead-copy {
-        display: flex;
-        flex-direction: column;
-        gap: 0.35rem;
-        min-width: 0;
-    }
-
-    .pl-title {
-        font-size: clamp(1.6rem, 2.2vw, 2rem);
-        font-weight: 800;
-        color: var(--pl-ink);
-        letter-spacing: -0.025em;
-        line-height: 1.25;
-        margin: 0;
-    }
-
-    .pl-subtitle {
-        margin: 0;
-        font-size: var(--pl-fs-body);
-        font-weight: 500;
-        color: var(--pl-muted);
-        line-height: 1.55;
-        max-width: 62ch;
-    }
-
-    .pl-masthead-actions {
-        display: flex;
-        align-items: center;
-        gap: 1rem;
-        flex-wrap: wrap;
-    }
-
-    .pl-link-secondary {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.45rem;
-        font-size: var(--pl-fs-sm);
-        font-weight: 700;
-        color: var(--pl-ink-2);
-        padding: 0.45rem 0.25rem;
-        text-decoration: none;
-        border-bottom: 1px solid transparent;
-        transition: color 180ms var(--pl-ease), border-color 180ms var(--pl-ease);
-    }
-    .pl-link-secondary:hover {
-        color: var(--pl-accent);
-        border-bottom-color: var(--pl-accent);
-    }
-
-    .pl-cta {
-        height: 40px;
-        padding: 0 1.2rem;
-        border-radius: 10px;
-        background: var(--pl-accent);
-        color: #FFFFFF;
-        font-family: inherit;
-        font-size: var(--pl-fs-sm);
-        font-weight: 700;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 0.5rem;
-        text-decoration: none;
-        border: 1px solid var(--pl-accent);
-        cursor: pointer;
-        white-space: nowrap;
-        transition: background-color 180ms var(--pl-ease), transform 180ms var(--pl-ease), box-shadow 180ms var(--pl-ease);
-    }
-    .pl-cta:hover {
-        background: var(--pl-accent-hover);
-        border-color: var(--pl-accent-hover);
-        color: #FFFFFF;
-        transform: translateY(-1px);
-        box-shadow: 0 6px 18px rgba(109, 40, 217, 0.22);
-    }
-    .pl-cta:focus-visible,
-    .pl-link-secondary:focus-visible,
-    .pl-ledger-item:focus-visible,
-    .pl-status-toggle:focus-visible,
-    .pl-action-link:focus-visible {
-        outline: 2px solid var(--pl-accent);
-        outline-offset: 2px;
-    }
-
-    /* ── 2. Editorial KPI Ledger (Frameless hairline-divided strip) ── */
-    .pl-ledger {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        border-bottom: 1px solid var(--pl-line);
-        padding-bottom: 1.25rem;
-    }
-
-    .pl-ledger-item {
-        display: flex;
-        flex-direction: column;
-        gap: 0.25rem;
-        padding: 0.15rem 1.35rem;
-        border-left: 1px solid var(--pl-line);
-        text-decoration: none;
-        color: inherit;
-        min-width: 0;
-        transition: background-color 180ms var(--pl-ease);
-    }
-    .pl-ledger-item:first-child { padding-right: 0; }
-    .pl-ledger-item:last-child { border-left: none; padding-left: 0; }
-
-    .pl-ledger-label {
-        font-size: var(--pl-fs-sm);
-        font-weight: 600;
-        color: var(--pl-muted);
-    }
-
-    .pl-ledger-value {
-        display: flex;
-        align-items: baseline;
-        gap: 0.35rem;
-        font-size: var(--pl-fs-lg);
-        font-weight: 800;
-        color: var(--pl-ink);
-        font-variant-numeric: tabular-nums;
-        line-height: 1.25;
-        letter-spacing: -0.02em;
-    }
-    .pl-ledger-value.is-ok { color: var(--pl-ok); }
-    .pl-ledger-value.is-accent { color: var(--pl-accent); }
-    .pl-ledger-value.is-warn { color: var(--pl-warn); }
-
-    .pl-ledger-unit {
-        font-size: var(--pl-fs-sm);
-        font-weight: 600;
-        color: var(--pl-muted);
-    }
-
-    .pl-ledger-note {
-        font-size: var(--pl-fs-sm);
-        font-weight: 500;
-        color: var(--pl-muted);
-    }
-
-    /* ── 3. Unified Single-Surface Catalog Sheet ── */
-    .pl-sheet {
-        background: var(--pl-surface);
-        border: 1px solid var(--pl-line);
-        border-radius: 14px;
-        overflow: hidden;
-    }
-
-    /* Integrated Toolbar */
-    .pl-toolbar {
-        display: flex;
-        flex-direction: column;
-        border-bottom: 1px solid var(--pl-line);
-    }
-
-    .pl-toolbar-primary {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 0.75rem 1rem;
-        padding: 1rem 1.25rem;
-    }
-
-    .pl-search-group {
-        display: flex;
-        align-items: center;
-        gap: 0.6rem;
-        flex: 1 1 300px;
-        max-width: 440px;
-        min-width: 0;
-    }
-
-    .pl-search-field {
-        position: relative;
-        flex: 1 1 auto;
-        min-width: 0;
-    }
-
-    .pl-search-field > i {
-        position: absolute;
-        right: 0.85rem;
-        top: 50%;
-        transform: translateY(-50%);
-        color: var(--pl-muted);
-        font-size: var(--pl-fs-sm);
-        pointer-events: none;
-    }
-
-    .pl-search-input {
-        width: 100%;
-        height: 38px;
-        padding: 0 2.35rem 0 0.9rem;
-        border: 1px solid var(--pl-line);
-        border-radius: 9px;
-        background: var(--pl-surface-subtle);
-        font-family: inherit;
-        font-size: var(--pl-fs-sm);
-        font-weight: 500;
-        color: var(--pl-ink);
-        transition: background-color 160ms var(--pl-ease), border-color 160ms var(--pl-ease), box-shadow 160ms var(--pl-ease);
-    }
-    .pl-search-input::placeholder { color: var(--pl-muted); }
-    .pl-search-input:focus {
-        outline: none;
-        background: var(--pl-surface);
-        border-color: var(--pl-accent);
-        box-shadow: 0 0 0 3px var(--pl-accent-tint);
-    }
-
-    .pl-toolbar-right {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 0.75rem;
-    }
-
-    /* Connected Segmented Control for Status */
-    .pl-segmented {
-        display: inline-flex;
-        align-items: center;
-        background: var(--pl-surface-subtle);
-        border: 1px solid var(--pl-line);
-        border-radius: 9px;
-        padding: 3px;
-        gap: 2px;
-    }
-
-    .pl-seg-option {
-        position: relative;
-        display: inline-flex;
-        align-items: center;
-        cursor: pointer;
-        margin: 0;
-    }
-    .pl-seg-option input {
-        position: absolute;
-        opacity: 0;
-        width: 1px;
-        height: 1px;
-        pointer-events: none;
-    }
-    .pl-seg-option span {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        height: 30px;
-        padding: 0 0.85rem;
-        border-radius: 6px;
-        font-size: var(--pl-fs-sm);
-        font-weight: 600;
-        color: var(--pl-muted);
-        white-space: nowrap;
-        transition: background-color 160ms var(--pl-ease), color 160ms var(--pl-ease), box-shadow 160ms var(--pl-ease);
-    }
-    .pl-seg-option input:checked + span {
-        background: var(--pl-surface);
-        color: var(--pl-ink);
-        font-weight: 700;
-        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
-    }
-    .pl-seg-option input:focus-visible + span {
-        outline: 2px solid var(--pl-accent);
-        outline-offset: 1px;
-    }
-
-    /* Secondary Filter Row (Desktop inline, Mobile Bottom Sheet via .ui-filter-sheet) */
-    .pl-filter-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 0.65rem 0.75rem;
-        padding: 0.75rem 1.25rem;
-        background: var(--pl-surface-subtle);
-        border-top: 1px solid var(--pl-line-soft);
-    }
-
-    .pl-filter-selects {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 0.6rem;
-        flex: 1 1 auto;
-    }
-
-    .pl-select {
-        height: 36px;
-        padding: 0 0.85rem 0 2rem;
-        border-radius: 8px;
-        border: 1px solid var(--pl-line);
-        background-color: var(--pl-surface);
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
-        background-repeat: no-repeat;
-        background-position: left 0.65rem center;
-        background-size: 12px 12px;
-        -webkit-appearance: none;
-        appearance: none;
-        color: var(--pl-ink-2);
-        font-family: inherit;
-        font-size: var(--pl-fs-sm);
-        font-weight: 600;
-        cursor: pointer;
-        max-width: 215px;
-        text-overflow: ellipsis;
-        transition: border-color 160ms var(--pl-ease), box-shadow 160ms var(--pl-ease), color 160ms var(--pl-ease);
-    }
-    .pl-select:hover { border-color: #CBD5E1; color: var(--pl-ink); }
-    .pl-select:focus {
-        outline: none;
-        border-color: var(--pl-accent);
-        box-shadow: 0 0 0 3px var(--pl-accent-tint);
-    }
-    .pl-select.is-filtered {
-        border-color: var(--pl-accent);
-        color: var(--pl-accent);
-        background-color: #FAF5FF;
-    }
-
-    .pl-filter-meta {
-        display: flex;
-        align-items: center;
-        gap: 0.85rem;
-        white-space: nowrap;
-    }
-
-    .pl-result-count {
-        font-size: var(--pl-fs-sm);
-        font-weight: 600;
-        color: var(--pl-muted);
-        font-variant-numeric: tabular-nums;
-    }
-    .pl-result-count strong {
-        color: var(--pl-ink);
-        font-weight: 800;
-    }
-
-    .pl-clear-link {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.35rem;
-        font-size: var(--pl-fs-sm);
-        font-weight: 700;
-        color: var(--pl-danger);
-        text-decoration: none;
-        padding: 0.25rem 0.45rem;
-        border-radius: 6px;
-        transition: background-color 160ms var(--pl-ease);
-    }
-    .pl-clear-link:hover { background: var(--pl-danger-bg); }
-
-    .pl-mobile-filter-trigger {
-        display: none;
-        height: 38px;
-        padding: 0 0.9rem;
-        border-radius: 9px;
-        border: 1px solid var(--pl-line);
-        background: var(--pl-surface);
-        color: var(--pl-ink);
-        font-family: inherit;
-        font-size: var(--pl-fs-sm);
-        font-weight: 700;
-        align-items: center;
-        gap: 0.45rem;
-        cursor: pointer;
-        white-space: nowrap;
-        transition: border-color 160ms var(--pl-ease), background-color 160ms var(--pl-ease);
-    }
-    .pl-mobile-filter-trigger:hover { background: var(--pl-surface-subtle); }
-
-    @media (min-width: 768px) {
-        .pl-sheet .ui-filter-sheet-foot { display: none; }
-    }
-
-    /* ── 4. Desktop Data Table (Zero decorative chip clutter) ── */
-    .pl-table-scroll {
-        overflow-x: auto;
-    }
-
-    .pl-table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: var(--pl-fs-sm);
-    }
-
-    .pl-table thead th {
-        text-align: right;
-        padding: 0.85rem 1.25rem;
-        font-size: var(--pl-fs-sm);
-        font-weight: 700;
-        color: var(--pl-muted);
-        background: var(--pl-surface);
-        border-bottom: 1px solid var(--pl-line);
-        white-space: nowrap;
-    }
-
-    .pl-table tbody td {
-        padding: 1rem 1.25rem;
-        border-bottom: 1px solid var(--pl-line-soft);
-        vertical-align: top;
-        color: var(--pl-ink);
-    }
-
-    .pl-table tbody tr:last-child td { border-bottom: none; }
-
-    .pl-table tbody tr {
-        transition: background-color 150ms var(--pl-ease);
-    }
-    .pl-table tbody tr:hover {
-        background: var(--pl-surface-hover);
-    }
-
-    /* Product Identity Cell */
-    .pl-prod-head {
-        display: flex;
-        align-items: baseline;
-        flex-wrap: wrap;
-        gap: 0.35rem;
-    }
-    .pl-prod-name {
-        font-size: var(--pl-fs-body);
-        font-weight: 700;
-        color: var(--pl-ink);
-        line-height: 1.4;
-    }
-    .pl-prod-unit {
-        font-size: var(--pl-fs-sm);
-        font-weight: 500;
-        color: var(--pl-muted);
-    }
-    .pl-prod-meta {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 0.45rem;
-        margin-top: 0.2rem;
-        font-size: var(--pl-fs-sm);
-        color: var(--pl-muted);
-        font-weight: 500;
-    }
-    .pl-flag-warn {
-        color: var(--pl-warn);
-        font-weight: 700;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.25rem;
-    }
-    .pl-prod-desc {
-        margin-top: 0.2rem;
-        font-size: var(--pl-fs-sm);
-        color: var(--pl-muted);
-        max-width: 34ch;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    /* Departments Cell — Clean Typographic List */
-    .pl-depts {
-        font-size: var(--pl-fs-sm);
-        font-weight: 600;
-        color: var(--pl-ink-2);
-        line-height: 1.55;
-        max-width: 24ch;
-    }
-    .pl-depts.is-muted {
-        color: var(--pl-muted);
-        font-weight: 500;
-    }
-
-    /* Price Cell */
-    .pl-price {
-        font-size: var(--pl-fs-body);
-        font-weight: 800;
-        color: var(--pl-ink);
-        font-variant-numeric: tabular-nums;
-        white-space: nowrap;
-        line-height: 1.35;
-    }
-    .pl-price-currency {
-        font-size: var(--pl-fs-sm);
-        font-weight: 600;
-        color: var(--pl-muted);
-        margin-right: 0.25rem;
-    }
-    .pl-cell-sub {
-        font-size: var(--pl-fs-sm);
-        font-weight: 500;
-        color: var(--pl-muted);
-        margin-top: 0.15rem;
-        white-space: nowrap;
-    }
-    .pl-unpriced {
-        font-size: var(--pl-fs-sm);
-        font-weight: 500;
-        color: var(--pl-muted);
-    }
-
-    /* Stock & Warehouse Cell */
-    .pl-stock-stack {
-        display: flex;
-        flex-direction: column;
-        gap: 0.18rem;
-        font-size: var(--pl-fs-sm);
-        color: var(--pl-ink-2);
-        white-space: nowrap;
-    }
-    .pl-num {
-        font-variant-numeric: tabular-nums;
-        font-weight: 700;
-        color: var(--pl-ink);
-    }
-    .pl-warehouse-line {
-        color: var(--pl-accent);
-        font-weight: 600;
-    }
-
-    /* Semantic Recipe Status Cell (Clean dot + text, zero heavy badge clutter) */
-    .pl-semantic {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.45rem;
-        font-size: var(--pl-fs-sm);
-        font-weight: 700;
-        white-space: nowrap;
-    }
-    .pl-semantic-dot {
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        flex-shrink: 0;
-    }
-    .pl-semantic.is-used { color: var(--pl-ok); }
-    .pl-semantic.is-used .pl-semantic-dot { background: #10B981; }
-    .pl-semantic.is-blocked { color: var(--pl-danger); }
-    .pl-semantic.is-blocked .pl-semantic-dot { background: #EF4444; }
-    .pl-semantic.is-free { color: var(--pl-muted); font-weight: 600; }
-    .pl-semantic.is-free .pl-semantic-dot { background: #94A3B8; }
-
-    /* Interactive Active Status Toggle */
-    .pl-status-toggle {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.45rem;
-        height: 30px;
-        padding: 0 0.75rem;
-        border-radius: 999px;
-        font-family: inherit;
-        font-size: var(--pl-fs-sm);
-        font-weight: 700;
-        cursor: pointer;
-        white-space: nowrap;
-        border: 1px solid transparent;
-        transition: background-color 160ms var(--pl-ease), border-color 160ms var(--pl-ease), color 160ms var(--pl-ease);
-    }
-    .pl-status-toggle.is-active {
-        background: var(--pl-ok-bg);
-        color: var(--pl-ok);
-        border-color: var(--pl-ok-line);
-    }
-    .pl-status-toggle.is-active:hover {
-        background: #D1FAE5;
-    }
-    .pl-status-toggle.is-off {
-        background: var(--pl-surface-subtle);
-        color: var(--pl-muted);
-        border-color: var(--pl-line);
-    }
-    .pl-status-toggle.is-off:hover {
-        background: #E2E8F0;
-        color: var(--pl-ink);
-    }
-    .pl-status-dot {
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        flex-shrink: 0;
-    }
-    .pl-status-toggle.is-active .pl-status-dot { background: #10B981; }
-    .pl-status-toggle.is-off .pl-status-dot { background: #94A3B8; }
-
-    /* Row Actions */
-    .pl-actions {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.25rem;
-    }
-
-    .pl-action-link {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.35rem;
-        height: 32px;
-        padding: 0 0.65rem;
-        border-radius: 8px;
-        font-size: var(--pl-fs-sm);
-        font-weight: 600;
-        color: var(--pl-muted);
-        text-decoration: none;
-        white-space: nowrap;
-        transition: background-color 160ms var(--pl-ease), color 160ms var(--pl-ease);
-    }
-    .pl-table tbody tr:hover .pl-action-edit,
-    .pl-action-edit:hover {
-        background: var(--pl-accent-tint);
-        color: var(--pl-accent);
-    }
-    .pl-action-del:hover {
-        background: var(--pl-danger-bg);
-        color: var(--pl-danger);
-    }
-
-    /* Empty State */
-    .pl-empty {
-        text-align: center;
-        padding: 4rem 1.5rem;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 0.5rem;
-    }
-    .pl-empty-title {
-        font-size: var(--pl-fs-body);
-        font-weight: 800;
-        color: var(--pl-ink);
-        margin: 0;
-    }
-    .pl-empty-sub {
-        font-size: var(--pl-fs-sm);
-        color: var(--pl-muted);
-        margin: 0 0 0.75rem;
-        max-width: 44ch;
-    }
-
-    /* ── 5. Mobile Catalog Cards (Clean typographic list, zero nested cages) ── */
-    .pl-mobile-list {
-        display: none;
-    }
-
-    .pl-mitem {
-        padding: 1.05rem 1rem;
-        border-bottom: 1px solid var(--pl-line-soft);
-        display: flex;
-        flex-direction: column;
-        gap: 0.75rem;
-        background: var(--pl-surface);
-    }
-    .pl-mitem:last-child { border-bottom: none; }
-
-    .pl-mitem-top {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 0.75rem;
-    }
-
-    .pl-mitem-grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 0.65rem 1rem;
-        padding-top: 0.5rem;
-        border-top: 1px solid var(--pl-line-soft);
-    }
-
-    .pl-mitem-kv {
-        display: flex;
-        flex-direction: column;
-        gap: 0.15rem;
-        min-width: 0;
-    }
-
-    .pl-mitem-k {
-        font-size: var(--pl-fs-sm);
-        font-weight: 600;
-        color: var(--pl-muted);
-    }
-
-    .pl-mitem-v {
-        font-size: var(--pl-fs-sm);
-        font-weight: 700;
-        color: var(--pl-ink);
-        font-variant-numeric: tabular-nums;
-    }
-
-    .pl-mitem-foot {
-        display: flex;
-        align-items: center;
-        justify-content: flex-end;
-        gap: 0.5rem;
-        padding-top: 0.35rem;
-    }
-
-    /* ── 6. Responsive Breakpoints ── */
-    @media (max-width: 1024px) {
-        .pl-ledger {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 1rem 0;
-        }
-        .pl-ledger-item {
-            padding: 0.15rem 1rem;
-        }
-        .pl-ledger-item:nth-child(odd) { padding-right: 0; }
-        .pl-ledger-item:nth-child(even) {
-            border-left: none;
-            padding-left: 0;
-        }
-    }
-
-    @media (max-width: 767px) {
-        .pl-workspace {
-            gap: 1.15rem;
-            padding-top: 0;
-        }
-        .pl-masthead {
-            padding-bottom: 1rem;
-            gap: 0.75rem;
-        }
-        .pl-masthead-actions {
-            width: 100%;
-            justify-content: space-between;
-        }
-        .pl-ledger {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            padding-bottom: 1rem;
-        }
-        .pl-ledger-item {
-            padding: 0.25rem 0.75rem;
-        }
-        .pl-toolbar-primary {
-            padding: 0.85rem 1rem;
-            gap: 0.65rem;
-        }
-        .pl-search-group {
-            max-width: none;
-            flex: 1 1 100%;
-        }
-        .pl-toolbar-right {
-            width: 100%;
-            justify-content: space-between;
-        }
-        .pl-mobile-filter-trigger {
-            display: inline-flex;
-        }
-        .pl-filter-row {
-            flex-direction: column;
-            align-items: stretch;
-            background: transparent;
-            border-top: none;
-            padding: 0;
-        }
-        .pl-filter-selects {
-            flex-direction: column;
-            align-items: stretch;
-        }
-        .pl-select {
-            max-width: none;
-            width: 100%;
-            height: 42px;
-        }
-        .pl-filter-meta {
-            justify-content: space-between;
-            padding-top: 0.35rem;
-        }
-        .pl-table-scroll { display: none; }
-        .pl-mobile-list { display: block; }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .pl-workspace *,
-        .pl-workspace *::before,
-        .pl-workspace *::after {
-            transition-duration: 0.01ms !important;
-            animation-duration: 0.01ms !important;
-            transform: none !important;
-        }
-    }
-</style>
+<link rel="stylesheet" href="{% static 'css/product_list.css' %}?v=20261204e">
 {% endblock %}
 
 {% block content %}
-<div class="pl-workspace">
-
+<div class="ui-page products-page">
     <!-- 1. Architectural Masthead -->
     <header class="pl-masthead">
         <div class="pl-masthead-copy">
@@ -903,37 +75,45 @@
         </div>
     </section>
 
-    <!-- 3. Unified Single-Surface Catalog Sheet (Toolbar + Data) -->
-    <section class="pl-sheet" aria-label="فهرست و فیلتر محصولات">
-        <form method="GET" id="productFilterForm" class="pl-toolbar">
-            <div class="pl-toolbar-primary">
-                <div class="pl-search-group">
-                    <div class="pl-search-field">
-                        <i class="fas fa-search" aria-hidden="true"></i>
-                        <input type="search" name="search" value="{{ search }}" class="pl-search-input"
-                               placeholder="جستجوی نام محصول و فشردن Enter..." aria-label="جستجوی نام محصول">
-                    </div>
+    <!-- 3. Filter & Search Control Bar -->
+    <section class="ux-filter-panel" aria-label="جستجو و فیلتر محصولات">
+        <form method="GET" id="productFilterForm" role="search">
+            <div class="ux-filter-top">
+                <div class="ux-search-field">
+                    <i class="fas fa-search ux-search-icon" aria-hidden="true"></i>
+                    <input type="search" name="search" id="productSearchInput" value="{{ search }}"
+                           class="ux-search-input"
+                           placeholder="جستجوی نام محصول و فشردن Enter..."
+                           aria-label="جستجوی نام محصول">
+                    <kbd class="ux-kbd-hint" aria-hidden="true">/</kbd>
                 </div>
 
-                <div class="pl-toolbar-right">
-                    <div class="pl-segmented" role="radiogroup" aria-label="فیلتر وضعیت فعال بودن">
-                        <label class="pl-seg-option">
+                <div class="ux-toolbar-controls">
+                    <div class="ux-segmented" role="radiogroup" aria-label="فیلتر وضعیت فعال بودن">
+                        <label class="ux-seg-option">
                             <input type="radio" name="is_active" value="" class="js-auto-submit" {% if not selected_status %}checked{% endif %}>
                             <span>همه</span>
                         </label>
-                        <label class="pl-seg-option">
+                        <label class="ux-seg-option">
                             <input type="radio" name="is_active" value="true" class="js-auto-submit" {% if selected_status == 'true' %}checked{% endif %}>
                             <span>فعال</span>
                         </label>
-                        <label class="pl-seg-option">
+                        <label class="ux-seg-option">
                             <input type="radio" name="is_active" value="false" class="js-auto-submit" {% if selected_status == 'false' %}checked{% endif %}>
                             <span>غیرفعال</span>
                         </label>
                     </div>
 
-                    <button type="button" class="pl-mobile-filter-trigger" data-sheet-open="#productFilterSheet">
+                    {% if search or selected_category or selected_department or selected_status or selected_pricing or selected_recipe %}
+                    <a href="{% url 'product_list' cafe_code=cafe_code %}" class="ux-reset-link" title="حذف همه فیلترها">
+                        <i class="fas fa-rotate-right" aria-hidden="true"></i>
+                        <span>حذف فیلترها</span>
+                    </a>
+                    {% endif %}
+
+                    <button type="button" class="ux-mobile-filter-btn" data-sheet-open="#productFilterSheet">
                         <i class="fas fa-sliders" aria-hidden="true"></i>
-                        <span>فیلترها</span>
+                        <span>فیلترهای پیشرفته</span>
                     </button>
                 </div>
             </div>
@@ -946,9 +126,10 @@
                     <button type="button" class="ui-filter-sheet-close" data-sheet-close aria-label="بستن"><i class="fas fa-times" aria-hidden="true"></i></button>
                 </div>
                 <div class="ui-filter-sheet-body">
-                    <div class="pl-filter-row">
-                        <div class="pl-filter-selects">
-                            <select name="category" class="pl-select js-auto-submit {% if selected_category %}is-filtered{% endif %}" aria-label="فیلتر دسته‌بندی">
+                    <div class="ux-filter-selects">
+                        <div class="ux-field-group">
+                            <label for="filterCategory" class="ux-field-label">دسته‌بندی</label>
+                            <select id="filterCategory" name="category" class="ux-select js-auto-submit {% if selected_category %}is-filtered{% endif %}">
                                 <option value="">همه دسته‌بندی‌ها</option>
                                 {% for category in categories %}
                                 <option value="{{ category.id }}" {% if category.id|stringformat:"s" == selected_category %}selected{% endif %}>
@@ -956,8 +137,11 @@
                                 </option>
                                 {% endfor %}
                             </select>
+                        </div>
 
-                            <select name="department" class="pl-select js-auto-submit {% if selected_department %}is-filtered{% endif %}" aria-label="فیلتر بخش درخواست">
+                        <div class="ux-field-group">
+                            <label for="filterDepartment" class="ux-field-label">بخش درخواست</label>
+                            <select id="filterDepartment" name="department" class="ux-select js-auto-submit {% if selected_department %}is-filtered{% endif %}">
                                 <option value="">همه بخش‌های درخواست</option>
                                 <option value="general" {% if selected_department == 'general' %}selected{% endif %}>عمومی کل (همه بخش‌ها)</option>
                                 <option value="general_kitchen_bar" {% if selected_department == 'general_kitchen_bar' %}selected{% endif %}>عمومی آشپزخانه و بار</option>
@@ -969,31 +153,25 @@
                                 </option>
                                 {% endfor %}
                             </select>
+                        </div>
 
-                            <select name="pricing" class="pl-select js-auto-submit {% if selected_pricing %}is-filtered{% endif %}" aria-label="فیلتر قیمت">
+                        <div class="ux-field-group">
+                            <label for="filterPricing" class="ux-field-label">وضعیت قیمت</label>
+                            <select id="filterPricing" name="pricing" class="ux-select js-auto-submit {% if selected_pricing %}is-filtered{% endif %}">
                                 <option value="">همه وضعیت‌های قیمت</option>
                                 <option value="priced" {% if selected_pricing == 'priced' %}selected{% endif %}>فقط قیمت‌دار</option>
                                 <option value="unpriced" {% if selected_pricing == 'unpriced' %}selected{% endif %}>بدون قیمت</option>
                             </select>
+                        </div>
 
-                            <select name="recipe" class="pl-select js-auto-submit {% if selected_recipe %}is-filtered{% endif %}" aria-label="فیلتر وضعیت رسپی">
+                        <div class="ux-field-group">
+                            <label for="filterRecipe" class="ux-field-label">وضعیت رسپی</label>
+                            <select id="filterRecipe" name="recipe" class="ux-select js-auto-submit {% if selected_recipe %}is-filtered{% endif %}">
                                 <option value="">همه وضعیت‌های رسپی</option>
                                 <option value="used" {% if selected_recipe == 'used' %}selected{% endif %}>فقط در رسپی</option>
                                 <option value="missing" {% if selected_recipe == 'missing' %}selected{% endif %}>فقط بدون رسپی (مخفی)</option>
                                 <option value="free" {% if selected_recipe == 'free' %}selected{% endif %}>فقط بدون نیاز به رسپی</option>
                             </select>
-                        </div>
-
-                        <div class="pl-filter-meta">
-                            {% if search or selected_category or selected_department or selected_status or selected_pricing or selected_recipe %}
-                            <a href="{% url 'product_list' cafe_code=cafe_code %}" class="pl-clear-link" title="حذف همه فیلترها">
-                                <i class="fas fa-xmark" aria-hidden="true"></i>
-                                <span>پاک‌کردن فیلترها</span>
-                            </a>
-                            {% endif %}
-                            <span class="pl-result-count">
-                                <strong>{{ product_stats.total|number_format }}</strong> محصول
-                            </span>
                         </div>
                     </div>
                 </div>
@@ -1002,25 +180,55 @@
                     <a href="{% url 'product_list' cafe_code=cafe_code %}" class="ui-btn ui-btn-ghost">حذف فیلترها</a>
                 </div>
             </div>
-        </form>
 
+            {% if search or selected_category or selected_department or selected_status or selected_pricing or selected_recipe %}
+            <div class="ux-active-strip">
+                <div class="ux-chip-list">
+                    {% if search %}<span class="ux-filter-chip">جستجو: «{{ search }}»</span>{% endif %}
+                    {% if selected_status == 'true' %}<span class="ux-filter-chip">وضعیت: فعال</span>{% elif selected_status == 'false' %}<span class="ux-filter-chip">وضعیت: غیرفعال</span>{% endif %}
+                    {% if selected_pricing == 'priced' %}<span class="ux-filter-chip">قیمت: قیمت‌دار</span>{% elif selected_pricing == 'unpriced' %}<span class="ux-filter-chip">قیمت: بدون قیمت</span>{% endif %}
+                    {% if selected_recipe == 'used' %}<span class="ux-filter-chip">رسپی: در رسپی</span>{% elif selected_recipe == 'missing' %}<span class="ux-filter-chip">رسپی: بدون رسپی</span>{% elif selected_recipe == 'free' %}<span class="ux-filter-chip">رسپی: بدون نیاز</span>{% endif %}
+                </div>
+                <span class="ux-live-status" role="status" aria-atomic="true">{{ product_stats.total|number_format }} محصول یافت شد</span>
+            </div>
+            {% endif %}
+        </form>
+    </section>
+
+    <!-- 4. Primary Data-Dense Table + Mobile Card List -->
+    <section class="ux-table-card" aria-label="فهرست محصولات">
         {% if products %}
-        <!-- Mobile Catalog List -->
-        <div class="pl-mobile-list">
+        <!-- Mobile Catalog List (preserves ui-mobile-list) -->
+        <div class="ux-mobile-list ui-mobile-list">
             {% for product in products %}
-            <article class="pl-mitem">
-                <div class="pl-mitem-top">
-                    <div class="pl-masthead-copy">
-                        <div class="pl-prod-head">
-                            <span class="pl-prod-name">{{ product.name }}</span>
+            <article class="ux-mitem">
+                <div class="ux-mitem-top">
+                    <button type="button"
+                            class="ux-prod-trigger"
+                            data-open-product-drawer
+                            data-name="{{ product.name }}"
+                            data-unit="{% if product.unit %}{{ product.unit.symbol|default:product.unit.name }}{% else %}تعیین نشده{% endif %}"
+                            data-category="{% if product.category %}{{ product.category.name }}{% else %}بدون دسته‌بندی{% endif %}"
+                            data-desc="{{ product.description|default:'' }}"
+                            data-depts="{% for sec_label in product.request_section_labels %}{{ sec_label }}{% if not forloop.last %}، {% endif %}{% endfor %}"
+                            data-price="{% if product.base_unit_price is not None %}{{ product.base_unit_price|number_format }} ریال (هر ۱ {{ product.smallest_unit|default:'واحد' }}){% else %}ثبت نشده{% endif %}"
+                            data-stock="حداقل {{ product.min_stock }}{% if product.unit %} {{ product.unit.symbol|default:product.unit.name }}{% endif %}"
+                            data-warehouse="{% if product.destination_warehouse %}{{ product.destination_warehouse.name }}{% else %}انبار پیش‌فرض{% endif %}"
+                            data-shelf="{% if product.shelf_life_days %}{{ product.shelf_life_days }} روز{% else %}ثبت نشده{% endif %}"
+                            data-recipe="{% if product.is_food_category %}{% if product.cogs_used_in_recipe %}در رسپی (فعال){% else %}بدون رسپی (مخفی){% endif %}{% elif product.cogs_used_in_recipe %}در رسپی{% else %}بدون نیاز به رسپی{% endif %}"
+                            data-status="{% if product.is_active %}فعال{% else %}غیرفعال{% endif %}"
+                            data-edit-url="{% url 'product_update' cafe_code=cafe_code product_id=product.id %}"
+                            data-delete-url="{% url 'product_delete' cafe_code=cafe_code product_id=product.id %}">
+                        <span class="ux-prod-head">
+                            <span class="ux-prod-name">{{ product.name }}</span>
                             {% if product.unit %}
-                            <span class="pl-prod-unit">· {{ product.unit.symbol|default:product.unit.name }}</span>
+                            <span class="ux-prod-unit">{{ product.unit.symbol|default:product.unit.name }}</span>
                             {% endif %}
-                        </div>
-                        <div class="pl-prod-meta">
+                        </span>
+                        <span class="ux-prod-meta">
                             {% if product.category %}
                                 {% if product.is_rd_category %}
-                                <span class="pl-flag-warn"><i class="fas fa-flask" aria-hidden="true"></i> {{ product.category.name }}</span>
+                                <span class="ux-flag-warn"><i class="fas fa-flask" aria-hidden="true"></i> {{ product.category.name }}</span>
                                 {% else %}
                                 <span>{{ product.category.name }}</span>
                                 {% endif %}
@@ -1028,12 +236,12 @@
                                 <span>بدون دسته‌بندی</span>
                             {% endif %}
                             {% if not product.is_complete %}
-                            <span class="pl-flag-warn">· اطلاعات ناقص</span>
+                            <span class="ux-flag-warn"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> اطلاعات ناقص</span>
                             {% endif %}
-                        </div>
-                    </div>
+                        </span>
+                    </button>
 
-                    <form method="POST" action="{% url 'product_toggle_active' cafe_code=cafe_code product_id=product.id %}">
+                    <form method="POST" action="{% url 'product_toggle_active' cafe_code=cafe_code product_id=product.id %}" class="ux-toggle-form js-toggle-form">
                         {% csrf_token %}
                         {% if search %}<input type="hidden" name="filter_search" value="{{ search }}">{% endif %}
                         {% if selected_category %}<input type="hidden" name="filter_category" value="{{ selected_category }}">{% endif %}
@@ -1041,23 +249,23 @@
                         {% if selected_status %}<input type="hidden" name="filter_is_active" value="{{ selected_status }}">{% endif %}
                         {% if selected_pricing %}<input type="hidden" name="filter_pricing" value="{{ selected_pricing }}">{% endif %}
                         {% if selected_recipe %}<input type="hidden" name="filter_recipe" value="{{ selected_recipe }}">{% endif %}
-                        <button type="submit" class="pl-status-toggle {% if product.is_active %}is-active{% else %}is-off{% endif %}">
-                            <span class="pl-status-dot" aria-hidden="true"></span>
+                        <button type="submit" class="ux-status-toggle {% if product.is_active %}is-active{% else %}is-off{% endif %}">
+                            <i class="fas {% if product.is_active %}fa-circle-check{% else %}fa-circle-pause{% endif %}" aria-hidden="true"></i>
                             <span>{% if product.is_active %}فعال{% else %}غیرفعال{% endif %}</span>
                         </button>
                     </form>
                 </div>
 
-                <div class="pl-mitem-grid">
-                    <div class="pl-mitem-kv">
-                        <span class="pl-mitem-k">قیمت پایه</span>
-                        <span class="pl-mitem-v">
+                <div class="ux-mitem-grid">
+                    <div class="ux-mitem-kv">
+                        <span class="ux-mitem-k">قیمت پایه</span>
+                        <span class="ux-mitem-v">
                             {% if product.base_unit_price is not None %}{{ product.base_unit_price|number_format }} ریال{% else %}ثبت نشده{% endif %}
                         </span>
                     </div>
-                    <div class="pl-mitem-kv">
-                        <span class="pl-mitem-k">وضعیت رسپی</span>
-                        <span class="pl-mitem-v">
+                    <div class="ux-mitem-kv">
+                        <span class="ux-mitem-k">وضعیت رسپی</span>
+                        <span class="ux-mitem-v">
                             {% if product.is_food_category %}
                                 {% if product.cogs_used_in_recipe %}در رسپی{% else %}مخفی (بدون رسپی){% endif %}
                             {% elif product.cogs_used_in_recipe %}
@@ -1069,12 +277,12 @@
                     </div>
                 </div>
 
-                <div class="pl-mitem-foot">
-                    <a href="{% url 'product_update' cafe_code=cafe_code product_id=product.id %}" class="pl-action-link pl-action-edit">
+                <div class="ux-mitem-foot">
+                    <a href="{% url 'product_update' cafe_code=cafe_code product_id=product.id %}" class="ux-icon-btn">
                         <i class="fas fa-pen" aria-hidden="true"></i>
                         <span>ویرایش</span>
                     </a>
-                    <a href="{% url 'product_delete' cafe_code=cafe_code product_id=product.id %}" class="pl-action-link pl-action-del">
+                    <a href="{% url 'product_delete' cafe_code=cafe_code product_id=product.id %}" class="ux-icon-btn is-danger">
                         <i class="fas fa-trash-can" aria-hidden="true"></i>
                         <span>حذف</span>
                     </a>
@@ -1083,9 +291,9 @@
             {% endfor %}
         </div>
 
-        <!-- Desktop Data Table -->
-        <div class="pl-table-scroll">
-            <table class="pl-table">
+        <!-- Desktop Data-Dense Table (preserves ui-desktop-table and exact <th>وضعیت</th>) -->
+        <div class="ux-table-scroll ui-desktop-table">
+            <table class="ux-table">
                 <thead>
                     <tr>
                         <th>محصول و دسته‌بندی</th>
@@ -1094,104 +302,116 @@
                         <th>انبار و نگهداری</th>
                         <th>رسپی و سفارش</th>
                         <th>وضعیت</th>
-                        <th style="text-align:left;">عملیات</th>
+                        <th class="col-actions">عملیات</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for product in products %}
                     <tr>
-                        <!-- Product & Category -->
                         <td>
-                            <div class="pl-prod-head">
-                                <span class="pl-prod-name">{{ product.name }}</span>
-                                {% if product.unit %}
-                                <span class="pl-prod-unit">· {{ product.unit.symbol|default:product.unit.name }}</span>
-                                {% endif %}
-                            </div>
-                            <div class="pl-prod-meta">
-                                {% if product.category %}
-                                    {% if product.is_rd_category %}
-                                    <span class="pl-flag-warn" title="کالای تعریف‌شده توسط درخواست‌کننده تا بررسی مدیریت در این دسته می‌ماند">
-                                        <i class="fas fa-flask" aria-hidden="true"></i>
-                                        <span>{{ product.category.name }}</span>
-                                    </span>
-                                    {% else %}
-                                    <span>{{ product.category.name }}</span>
+                            <button type="button"
+                                    class="ux-prod-trigger"
+                                    data-open-product-drawer
+                                    data-name="{{ product.name }}"
+                                    data-unit="{% if product.unit %}{{ product.unit.symbol|default:product.unit.name }}{% else %}تعیین نشده{% endif %}"
+                                    data-category="{% if product.category %}{{ product.category.name }}{% else %}بدون دسته‌بندی{% endif %}"
+                                    data-desc="{{ product.description|default:'' }}"
+                                    data-depts="{% for sec_label in product.request_section_labels %}{{ sec_label }}{% if not forloop.last %}، {% endif %}{% endfor %}"
+                                    data-price="{% if product.base_unit_price is not None %}{{ product.base_unit_price|number_format }} ریال (هر ۱ {{ product.smallest_unit|default:'واحد' }}){% else %}ثبت نشده{% endif %}"
+                                    data-stock="حداقل {{ product.min_stock }}{% if product.unit %} {{ product.unit.symbol|default:product.unit.name }}{% endif %}"
+                                    data-warehouse="{% if product.destination_warehouse %}{{ product.destination_warehouse.name }}{% else %}انبار پیش‌فرض{% endif %}"
+                                    data-shelf="{% if product.shelf_life_days %}{{ product.shelf_life_days }} روز{% else %}ثبت نشده{% endif %}"
+                                    data-recipe="{% if product.is_food_category %}{% if product.cogs_used_in_recipe %}در رسپی (فعال){% else %}بدون رسپی (مخفی){% endif %}{% elif product.cogs_used_in_recipe %}در رسپی{% else %}بدون نیاز به رسپی{% endif %}"
+                                    data-status="{% if product.is_active %}فعال{% else %}غیرفعال{% endif %}"
+                                    data-edit-url="{% url 'product_update' cafe_code=cafe_code product_id=product.id %}"
+                                    data-delete-url="{% url 'product_delete' cafe_code=cafe_code product_id=product.id %}"
+                                    aria-label="مشاهده جزئیات {{ product.name }}">
+                                <span class="ux-prod-head">
+                                    <span class="ux-prod-name">{{ product.name }}</span>
+                                    {% if product.unit %}
+                                    <span class="ux-prod-unit">{{ product.unit.symbol|default:product.unit.name }}</span>
                                     {% endif %}
-                                {% else %}
-                                    <span>بدون دسته‌بندی</span>
-                                {% endif %}
-                                {% if not product.is_complete %}
-                                <span class="pl-flag-warn" title="اطلاعات این کالا کامل نیست و در پیشنهادهای درخواست نمایش داده نمی‌شود">
-                                    · <i class="fas fa-triangle-exclamation" aria-hidden="true"></i> ناقص
                                 </span>
+                                <span class="ux-prod-meta">
+                                    {% if product.category %}
+                                        {% if product.is_rd_category %}
+                                        <span class="ux-flag-warn" title="کالای تعریف‌شده توسط درخواست‌کننده تا بررسی مدیریت در این دسته می‌ماند">
+                                            <i class="fas fa-flask" aria-hidden="true"></i>
+                                            <span>{{ product.category.name }}</span>
+                                        </span>
+                                        {% else %}
+                                        <span>{{ product.category.name }}</span>
+                                        {% endif %}
+                                    {% else %}
+                                        <span>بدون دسته‌بندی</span>
+                                    {% endif %}
+                                    {% if not product.is_complete %}
+                                    <span class="ux-flag-warn" title="اطلاعات این کالا کامل نیست و در پیشنهادهای درخواست نمایش داده نمی‌شود">
+                                        <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                                        <span>ناقص</span>
+                                    </span>
+                                    {% endif %}
+                                </span>
+                                {% if product.description %}
+                                <span class="ux-prod-desc" title="{{ product.description }}">{{ product.description }}</span>
                                 {% endif %}
-                            </div>
-                            {% if product.description %}
-                            <div class="pl-prod-desc" title="{{ product.description }}">{{ product.description }}</div>
-                            {% endif %}
+                            </button>
                         </td>
 
-                        <!-- Request Departments -->
                         <td>
-                            <div class="pl-depts {% if product.request_section_labels|length == 1 and product.request_section_labels.0 == 'بدون بخش' %}is-muted{% endif %}">
+                            <div class="ux-depts {% if product.request_section_labels|length == 1 and product.request_section_labels.0 == 'بدون بخش' %}is-muted{% endif %}">
                                 {% for sec_label in product.request_section_labels %}{{ sec_label }}{% if not forloop.last %}، {% endif %}{% endfor %}
                             </div>
                         </td>
 
-                        <!-- Base Unit Price -->
                         <td>
                             {% if product.base_unit_price is not None %}
-                            <div class="pl-price">{{ product.base_unit_price|number_format }}<span class="pl-price-currency">ریال</span></div>
-                            <div class="pl-cell-sub">هر ۱ {{ product.smallest_unit|default:"واحد" }}</div>
+                            <div class="ux-price">{{ product.base_unit_price|number_format }}<span class="ux-price-unit">ریال</span></div>
+                            <div class="ux-cell-sub">هر ۱ {{ product.smallest_unit|default:"واحد" }}</div>
                             {% else %}
-                            <span class="pl-unpriced">ثبت نشده</span>
+                            <span class="ux-unpriced">ثبت نشده</span>
                             {% endif %}
                         </td>
 
-                        <!-- Min Stock, Warehouse, Shelf Life -->
                         <td>
-                            <div class="pl-stock-stack">
-                                <span>حداقل <span class="pl-num">{{ product.min_stock }}</span>{% if product.unit %} {{ product.unit.symbol|default:product.unit.name }}{% endif %}</span>
+                            <div class="ux-stock-stack">
+                                <span>حداقل <span class="ux-num">{{ product.min_stock }}</span>{% if product.unit %} {{ product.unit.symbol|default:product.unit.name }}{% endif %}</span>
                                 {% if product.destination_warehouse %}
-                                <span class="pl-warehouse-line">{{ product.destination_warehouse.name }}</span>
+                                <span class="ux-warehouse-line">{{ product.destination_warehouse.name }}</span>
                                 {% endif %}
                                 {% if product.shelf_life_days %}
-                                <span class="pl-cell-sub">عمر مفید {{ product.shelf_life_days }} روز</span>
+                                <span class="ux-cell-sub">عمر مفید {{ product.shelf_life_days }} روز</span>
                                 {% endif %}
                             </div>
                         </td>
 
-                        <!-- Recipe & Orderability Status -->
                         <td>
                             {% if product.is_food_category %}
                                 {% if product.cogs_used_in_recipe %}
-                                <span class="pl-semantic is-used" title="این کالا در رسپی منو مصرف می‌شود و برای درخواست‌کننده قابل انتخاب است">
-                                    <span class="pl-semantic-dot" aria-hidden="true"></span>
+                                <span class="ux-recipe-badge is-used" title="این کالا در رسپی منو مصرف می‌شود و برای درخواست‌کننده قابل انتخاب است">
+                                    <i class="fas fa-check" aria-hidden="true"></i>
                                     <span>در رسپی (فعال)</span>
                                 </span>
                                 {% else %}
-                                <span class="pl-semantic is-blocked" title="کالای غذایی بدون رسپی تا زمان ثبت در رسپی منو در فرم درخواست دیده نمی‌شود">
-                                    <span class="pl-semantic-dot" aria-hidden="true"></span>
+                                <span class="ux-recipe-badge is-blocked" title="کالای غذایی بدون رسپی تا زمان ثبت در رسپی منو در فرم درخواست دیده نمی‌شود">
+                                    <i class="fas fa-eye-slash" aria-hidden="true"></i>
                                     <span>بدون رسپی (مخفی)</span>
                                 </span>
                                 {% endif %}
                             {% elif product.cogs_used_in_recipe %}
-                                <span class="pl-semantic is-used" title="این کالا در رسپی منو مصرف می‌شود">
-                                    <span class="pl-semantic-dot" aria-hidden="true"></span>
+                                <span class="ux-recipe-badge is-used" title="این کالا در رسپی منو مصرف می‌شود">
+                                    <i class="fas fa-check" aria-hidden="true"></i>
                                     <span>در رسپی</span>
                                 </span>
                             {% else %}
-                                <span class="pl-semantic is-free" title="این دسته مواد غذایی نیست و بدون رسپی هم قابل سفارش است">
-                                    <span class="pl-semantic-dot" aria-hidden="true"></span>
+                                <span class="ux-recipe-badge is-free" title="این دسته مواد غذایی نیست و بدون رسپی هم قابل سفارش است">
                                     <span>بدون نیاز به رسپی</span>
                                 </span>
                             {% endif %}
                         </td>
 
-                        <!-- Interactive Active Toggle -->
                         <td>
-                            <form method="POST" action="{% url 'product_toggle_active' cafe_code=cafe_code product_id=product.id %}" style="display:inline;">
+                            <form method="POST" action="{% url 'product_toggle_active' cafe_code=cafe_code product_id=product.id %}" class="ux-toggle-form js-toggle-form">
                                 {% csrf_token %}
                                 {% if search %}<input type="hidden" name="filter_search" value="{{ search }}">{% endif %}
                                 {% if selected_category %}<input type="hidden" name="filter_category" value="{{ selected_category }}">{% endif %}
@@ -1200,24 +420,25 @@
                                 {% if selected_pricing %}<input type="hidden" name="filter_pricing" value="{{ selected_pricing }}">{% endif %}
                                 {% if selected_recipe %}<input type="hidden" name="filter_recipe" value="{{ selected_recipe }}">{% endif %}
                                 <button type="submit"
-                                        class="pl-status-toggle {% if product.is_active %}is-active{% else %}is-off{% endif %}"
+                                        class="ux-status-toggle {% if product.is_active %}is-active{% else %}is-off{% endif %}"
                                         title="{% if product.is_active %}فعال در سفارش‌گذاری؛ برای غیرفعال‌کردن کلیک کنید{% else %}غیرفعال در سفارش‌گذاری؛ برای فعال‌کردن کلیک کنید{% endif %}">
-                                    <span class="pl-status-dot" aria-hidden="true"></span>
+                                    <i class="fas {% if product.is_active %}fa-circle-check{% else %}fa-circle-pause{% endif %}" aria-hidden="true"></i>
                                     <span>{% if product.is_active %}فعال{% else %}غیرفعال{% endif %}</span>
                                 </button>
                             </form>
                         </td>
 
-                        <!-- Row Actions -->
-                        <td style="text-align:left;">
-                            <div class="pl-actions">
+                        <td class="col-actions">
+                            <div class="ux-actions">
                                 <a href="{% url 'product_update' cafe_code=cafe_code product_id=product.id %}"
-                                   class="pl-action-link pl-action-edit" title="ویرایش محصول">
+                                   class="ux-icon-btn" title="ویرایش محصول"
+                                   aria-label="ویرایش {{ product.name }}">
                                     <i class="fas fa-pen" aria-hidden="true"></i>
                                     <span>ویرایش</span>
                                 </a>
                                 <a href="{% url 'product_delete' cafe_code=cafe_code product_id=product.id %}"
-                                   class="pl-action-link pl-action-del" title="حذف محصول">
+                                   class="ux-icon-btn is-danger" title="حذف محصول"
+                                   aria-label="حذف {{ product.name }}">
                                     <i class="fas fa-trash-can" aria-hidden="true"></i>
                                     <span>حذف</span>
                                 </a>
@@ -1229,13 +450,25 @@
             </table>
         </div>
         {% else %}
-        <div class="pl-empty">
-            <h2 class="pl-empty-title">محصولی یافت نشد</h2>
-            <p class="pl-empty-sub">هیچ محصولی با معیارهای جستجو یا فیلتر فعلی مطابقت ندارد.</p>
-            <a href="{% url 'product_create' cafe_code=cafe_code %}" class="pl-cta">
+        <div class="ux-empty-state" role="status" aria-live="polite">
+            <div class="ux-empty-icon" aria-hidden="true">
+                <i class="fas fa-box-open"></i>
+            </div>
+            {% if search or selected_category or selected_department or selected_status or selected_pricing or selected_recipe %}
+            <h2 class="ux-empty-title">محصولی با این فیلتر یافت نشد</h2>
+            <p class="ux-empty-text">عبارت جستجو را تغییر دهید یا فیلترهای دسته‌بندی، قیمت و رسپی را پاک کنید.</p>
+            <a href="{% url 'product_list' cafe_code=cafe_code %}" class="ux-btn ux-btn-secondary">
+                <i class="fas fa-rotate-right" aria-hidden="true"></i>
+                <span>نمایش همه محصولات</span>
+            </a>
+            {% else %}
+            <h2 class="ux-empty-title">هنوز محصولی ثبت نشده است</h2>
+            <p class="ux-empty-text">با تعریف اولین محصول، قیمت پایه و انبار مقصد آن را برای ثبت سفارش‌ها آماده کنید.</p>
+            <a href="{% url 'product_create' cafe_code=cafe_code %}" class="ux-btn ux-btn-primary">
                 <i class="fas fa-plus" aria-hidden="true"></i>
                 <span>افزودن محصول جدید</span>
             </a>
+            {% endif %}
         </div>
         {% endif %}
     </section>
@@ -1258,20 +491,139 @@
     </nav>
     {% endif %}
 </div>
+
+<!-- 5. App Shell Slide-Over Product Detail Panel -->
+<div class="ux-drawer-backdrop" id="productDrawerBackdrop" aria-hidden="true"></div>
+<aside class="ux-drawer" id="productDetailDrawer" role="dialog" aria-modal="true" aria-labelledby="prodDrawerTitle" aria-hidden="true">
+    <div class="ux-drawer-head">
+        <h2 class="ux-drawer-title" id="prodDrawerTitle">جزئیات محصول</h2>
+        <button type="button" class="ux-drawer-close" id="productDrawerClose" aria-label="بستن پنل جزئیات">
+            <i class="fas fa-xmark" aria-hidden="true"></i>
+        </button>
+    </div>
+    <div class="ux-drawer-body">
+        <div class="ux-drawer-hero">
+            <div class="ux-drawer-prod-name" id="prodDrawerName"></div>
+            <div class="ux-drawer-prod-cat" id="prodDrawerCategory"></div>
+        </div>
+        <dl class="ux-drawer-dl">
+            <div class="ux-drawer-row"><dt>واحد اندازه‌گیری</dt><dd id="prodDrawerUnit"></dd></div>
+            <div class="ux-drawer-row"><dt>قیمت پایه</dt><dd id="prodDrawerPrice"></dd></div>
+            <div class="ux-drawer-row"><dt>بخش‌های درخواست</dt><dd id="prodDrawerDepts"></dd></div>
+            <div class="ux-drawer-row"><dt>حداقل موجودی</dt><dd id="prodDrawerStock"></dd></div>
+            <div class="ux-drawer-row"><dt>انبار مقصد</dt><dd id="prodDrawerWarehouse"></dd></div>
+            <div class="ux-drawer-row"><dt>عمر مفید</dt><dd id="prodDrawerShelf"></dd></div>
+            <div class="ux-drawer-row"><dt>وضعیت رسپی</dt><dd id="prodDrawerRecipe"></dd></div>
+            <div class="ux-drawer-row"><dt>وضعیت سفارش‌گذاری</dt><dd id="prodDrawerStatus"></dd></div>
+            <div class="ux-drawer-row" id="prodDrawerDescRow"><dt>توضیحات</dt><dd id="prodDrawerDesc"></dd></div>
+        </dl>
+    </div>
+    <div class="ux-drawer-foot">
+        <a href="#" class="ux-btn ux-btn-primary" id="prodDrawerEditBtn">
+            <i class="fas fa-pen" aria-hidden="true"></i>
+            <span>ویرایش محصول</span>
+        </a>
+        <a href="#" class="ux-btn ux-btn-danger-soft" id="prodDrawerDeleteBtn">
+            <i class="fas fa-trash-can" aria-hidden="true"></i>
+            <span>حذف محصول</span>
+        </a>
+    </div>
+</aside>
 {% endblock %}
 
 {% block extra_js %}
 <script>
 (function () {
-    var form = document.getElementById('productFilterForm');
-    if (!form) return;
-    form.querySelectorAll('.js-auto-submit').forEach(function (ctrl) {
-        ctrl.addEventListener('change', function () {
-            if (window.matchMedia('(max-width: 767px)').matches && ctrl.closest('.ui-filter-sheet')) {
-                return;
-            }
-            form.submit();
+    const form = document.getElementById('productFilterForm');
+    const searchInput = document.getElementById('productSearchInput');
+
+    if (form) {
+        form.querySelectorAll('.js-auto-submit').forEach(function (ctrl) {
+            ctrl.addEventListener('change', function () {
+                if (window.matchMedia('(max-width: 767px)').matches && ctrl.closest('.ui-filter-sheet')) {
+                    return;
+                }
+                form.classList.add('is-loading');
+                form.submit();
+            });
         });
+        form.addEventListener('submit', function () {
+            form.classList.add('is-loading');
+        });
+    }
+
+    // Immediate visual loading feedback on status toggle
+    document.querySelectorAll('.js-toggle-form').forEach(function (toggleForm) {
+        toggleForm.addEventListener('submit', function () {
+            const btn = toggleForm.querySelector('button[type="submit"]');
+            if (btn) btn.classList.add('is-loading');
+        });
+    });
+
+    // Keyboard shortcut: '/' focuses product search
+    document.addEventListener('keydown', function (e) {
+        if (e.key === '/' && document.activeElement && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+            if (searchInput) {
+                e.preventDefault();
+                searchInput.focus();
+            }
+        }
+    });
+
+    // Slide-over Product Detail Drawer
+    const drawer = document.getElementById('productDetailDrawer');
+    const backdrop = document.getElementById('productDrawerBackdrop');
+    const closeBtn = document.getElementById('productDrawerClose');
+    let lastTrigger = null;
+
+    function openDrawer(btn) {
+        lastTrigger = btn;
+        document.getElementById('prodDrawerName').textContent = btn.dataset.name || '';
+        document.getElementById('prodDrawerCategory').textContent = btn.dataset.category || '';
+        document.getElementById('prodDrawerUnit').textContent = btn.dataset.unit || '';
+        document.getElementById('prodDrawerPrice').textContent = btn.dataset.price || '';
+        document.getElementById('prodDrawerDepts').textContent = btn.dataset.depts || '';
+        document.getElementById('prodDrawerStock').textContent = btn.dataset.stock || '';
+        document.getElementById('prodDrawerWarehouse').textContent = btn.dataset.warehouse || '';
+        document.getElementById('prodDrawerShelf').textContent = btn.dataset.shelf || '';
+        document.getElementById('prodDrawerRecipe').textContent = btn.dataset.recipe || '';
+        document.getElementById('prodDrawerStatus').textContent = btn.dataset.status || '';
+
+        const descRow = document.getElementById('prodDrawerDescRow');
+        if (btn.dataset.desc) {
+            document.getElementById('prodDrawerDesc').textContent = btn.dataset.desc;
+            descRow.style.display = 'flex';
+        } else {
+            descRow.style.display = 'none';
+        }
+
+        document.getElementById('prodDrawerEditBtn').href = btn.dataset.editUrl || '#';
+        document.getElementById('prodDrawerDeleteBtn').href = btn.dataset.deleteUrl || '#';
+
+        backdrop.classList.add('is-open');
+        drawer.classList.add('is-open');
+        backdrop.setAttribute('aria-hidden', 'false');
+        drawer.setAttribute('aria-hidden', 'false');
+        closeBtn.focus();
+    }
+
+    function closeDrawer() {
+        backdrop.classList.remove('is-open');
+        drawer.classList.remove('is-open');
+        backdrop.setAttribute('aria-hidden', 'true');
+        drawer.setAttribute('aria-hidden', 'true');
+        if (lastTrigger) lastTrigger.focus();
+    }
+
+    document.querySelectorAll('[data-open-product-drawer]').forEach(function (btn) {
+        btn.addEventListener('click', function () { openDrawer(btn); });
+    });
+    if (closeBtn) closeBtn.addEventListener('click', closeDrawer);
+    if (backdrop) backdrop.addEventListener('click', closeDrawer);
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && drawer && drawer.classList.contains('is-open')) {
+            closeDrawer();
+        }
     });
 })();
 </script>

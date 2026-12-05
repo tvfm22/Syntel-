@@ -221,8 +221,10 @@ class MobileAppShellTests(TestCase):
         self.assertIn('js/pwa.js', html)
         self.assertIn('js/mobile_ui.js', html)
 
-        # All 4 shared blocks rendered in the right slots
-        self.assertIn('id="mobileAppBarTitle">لیست فاکتورها</span>', html)
+        # All 4 shared blocks rendered in the right slots; mobile top bar always displays Kuker brand logo
+        self.assertIn('id="mobileAppBarTitle" hidden>لیست فاکتورها</span>', html)
+        self.assertIn('id="mobileAppBarBrand"', html)
+        self.assertIn('<span class="mobile-brand-wordmark">Kuker</span>', html)
         self.assertIn('href="/main/management-dashboard/" class="mobile-back-btn"', html)
         self.assertIn('test-hdr-act', html)
         self.assertIn('test-fab-btn', html)
@@ -234,7 +236,7 @@ class MobileAppShellTests(TestCase):
         self.assertIn('class="switch-cafe-link"', html)
         self.assertIn('data-pwa-clear-cache', html)
 
-    def test_dashboard_layout_main_tab_page_shows_cafe_and_menu_btn(self):
+    def test_dashboard_layout_main_tab_page_shows_kuker_logo_and_menu_btn(self):
         user = self._create_user('shell_main', role='admin', cafe=self.cafe)
         request = self._make_request(f'/{self.cafe.code}/finance-dashboard/', user, url_name='finance_dashboard', cafe=self.cafe)
         html = render_to_string(
@@ -244,8 +246,9 @@ class MobileAppShellTests(TestCase):
         )
         self.assertIn('href="" class="mobile-back-btn"', html)
         self.assertIn('id="menuToggle"', html)
+        self.assertIn('id="mobileAppBarBrand"', html)
+        self.assertIn('<span class="mobile-brand-wordmark">Kuker</span>', html)
         self.assertIn(self.cafe.name, html)
-        self.assertIn('id="mobileTopBarDateText"', html)
 
     def test_messages_render_inside_mobile_toast_container(self):
         user = self._create_user('toast_u', role='requester', cafe=self.cafe)

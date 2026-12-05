@@ -203,6 +203,8 @@ def invoices_list(request):
 @role_required(["manager", "purchasing", "finance_manager"])
 def all_invoices_list(request: HttpRequest) -> HttpResponse:
     """Show all invoices in a table format with filtering capabilities"""
+    if not request.user.is_authenticated:
+        return redirect('login')
     cafe = get_cafe_from_request(request)
     if cafe is None:
         return render(request, "all_invoices_list.html", {
