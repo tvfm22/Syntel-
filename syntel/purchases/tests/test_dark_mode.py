@@ -92,3 +92,13 @@ def test_project_css_files_have_no_bare_light_surface_backgrounds():
         if hits:
             offenders[css_file.name] = hits
     assert not offenders, f"Found bare light surface backgrounds in CSS files: {offenders}"
+
+
+@pytest.mark.parametrize("template_name", ["login.html", "select_cafe.html", "offline.html"])
+def test_standalone_pages_support_dark_mode_and_toggle(template_name):
+    content = (TEMPLATES_DIR / template_name).read_text(encoding="utf-8")
+    assert "dark_mode.css" in content or 'data-theme="dark"' in content
+    assert "js/theme.js" in content
+    assert "data-theme-toggle" in content
+    assert 'fill="#0F172A"' not in content
+    assert 'stroke="#0F172A"' not in content
