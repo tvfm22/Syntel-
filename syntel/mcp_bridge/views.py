@@ -12,7 +12,12 @@ from django.shortcuts import render
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from mcp_bridge.auth import build_public_base_url, get_client_ip
+from mcp_bridge.auth import (
+    McpAuthError,
+    authenticate_mcp_request,
+    build_public_base_url,
+    get_client_ip,
+)
 from mcp_bridge.models import McpOAuthClient
 from mcp_bridge.oauth import (
     OAuthError,
@@ -27,6 +32,11 @@ from mcp_bridge.oauth import (
     validate_redirect_uri,
 )
 from mcp_bridge.policy import is_senior_mcp_user, resolve_allowed_cafes
+from mcp_bridge.protocol import (
+    DEFAULT_PROTOCOL_VERSION,
+    SUPPORTED_PROTOCOL_VERSIONS,
+    handle_jsonrpc_message,
+)
 from purchases.models import Cafe, User
 
 
@@ -331,3 +341,73 @@ def oauth_revoke(request: HttpRequest) -> JsonResponse:
 
     revoke_token(data.get('token', ''))
     return JsonResponse({'revoked': True}, status=200)
+
+
+def _mcp_auth_error_response(request: HttpRequest, exc: McpAuthError) -> JsonResponse:
+    response = JsonResponse(
+        {'error': exc.code, 'message': exc.message},
+        status=exc.status_code,
+        json_dumps_params={'ensure_ascii': False},
+    )
+    if exc.include_www_authenticate:
+        base_url = build_public_base_url(request)
+        response['WWW-Authenticate'] = (
+            f'Bearer resource_metadata="{base_url}/.well-known/oauth-protected-resource"'
+        )
+    return response
+
+
+@csrf_exempt
+def mcp_endpoint(request: HttpRequest) -> HttpResponse:
+    """Stateless Streamable HTTP MCP JSON-RPC endpoint (POST only, no SSE)."""
+    try:
+        ctx = authenticate_mcp_request(request)
+    except McpAuthError as exc:
+        return _mcp_auth_error_response(request, exc)
+
+    if request.method != 'POST':
+        response = HttpResponse(status=405)
+        response['Allow'] = 'POST'
+        return response
+
+    try:
+        payload = json.loads(request.body.decode('utf-8'))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JsonResponse(
+            {
+                'jsonrpc': '2.0',
+                'id': None,
+                'error': {'code': -32700, 'message': 'Parse error'},
+            },
+            status=400,
+        )
+
+    base_url = build_public_base_url(request)
+    try:
+        rpc_response = handle_jsonrpc_message(payload, ctx, base_url)
+    except McpAuthError as exc:
+        return _mcp_auth_error_response(request, exc)
+
+    header_version = (request.headers.get('MCP-Protocol-Version') or '').strip()
+    protocol_version = (
+        header_version if header_version in SUPPORTED_PROTOCOL_VERSIONS else DEFAULT_PROTOCOL_VERSION
+    )
+
+    if rpc_response is None:
+        response = HttpResponse(status=202)
+        response['MCP-Protocol-Version'] = protocol_version
+        return response
+
+    if (
+        isinstance(rpc_response.get('result'), dict)
+        and isinstance(rpc_response['result'].get('protocolVersion'), str)
+    ):
+        protocol_version = rpc_response['result']['protocolVersion']
+
+    response = JsonResponse(
+        rpc_response,
+        status=200,
+        json_dumps_params={'ensure_ascii': False},
+    )
+    response['MCP-Protocol-Version'] = protocol_version
+    return response
