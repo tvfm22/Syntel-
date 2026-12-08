@@ -386,6 +386,15 @@ class TestUserAccessAndCafeResolution:
         assert resolve_allowed_cafes(req_no_cafe, None) == (False, [])
         assert resolve_allowed_cafes(req_no_cafe, [c1.id]) == (False, [])
 
+    def test_resolve_allowed_cafes_restricted_user_string_explicit_ids(self):
+        c1 = Cafe.objects.create(name='S1', code='s1')
+        c2 = Cafe.objects.create(name='S2', code='s2')
+        mgr_c1 = User.objects.create_user(username='mgr_str', password='p', role='manager', cafe=c1)
+
+        assert resolve_allowed_cafes(mgr_c1, [str(c1.id)]) == (False, [c1.id])
+        assert resolve_allowed_cafes(mgr_c1, [str(c2.id)]) == (False, [])
+        assert resolve_allowed_cafes(mgr_c1, [str(c1.id), str(c2.id)]) == (False, [c1.id])
+
     def test_resolve_cafe_for_operation(self):
         c1 = Cafe.objects.create(name='Active', code='active_cafe', is_active=True)
         Cafe.objects.create(name='Inactive', code='inactive_cafe', is_active=False)
