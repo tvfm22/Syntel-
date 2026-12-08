@@ -102,3 +102,14 @@ def test_standalone_pages_support_dark_mode_and_toggle(template_name):
     assert "data-theme-toggle" in content
     assert 'fill="#0F172A"' not in content
     assert 'stroke="#0F172A"' not in content
+
+
+@pytest.mark.django_db
+def test_login_view_renders_dark_mode_assets_and_anti_fouc(client):
+    resp = client.get("/login/")
+    assert resp.status_code == 200
+    body = resp.content.decode("utf-8")
+    assert "kuker_theme" in body
+    assert "css/dark_mode.css" in body
+    assert "js/theme.js" in body
+    assert "data-theme-toggle" in body
