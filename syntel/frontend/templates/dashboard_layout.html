@@ -15,6 +15,8 @@
     <link rel="stylesheet" href="{% static 'css/dashboard_layout.css' %}?v=20261204a">
     <link rel="stylesheet" href="{% static 'css/ui_system.css' %}?v=20261203d">
     <link rel="stylesheet" href="{% static 'css/mobile_app.css' %}?v=20261203d">
+    <link rel="stylesheet" href="{% static 'css/dark_mode.css' %}?v=20261208a">
+    <script src="{% static 'js/theme.js' %}?v=20261208a" defer></script>
     <script src="{% static 'js/pwa.js' %}?v=20261201b" defer></script>
     <script src="{% static 'js/mobile_ui.js' %}?v=20261201b" defer></script>
     {% comment %}
@@ -44,9 +46,9 @@
                class="mobile-app-bar-brand" id="mobileAppBarBrand" aria-label="Kuker">
                 <span class="mobile-brand-mark" aria-hidden="true">
                     <svg width="24" height="24" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                        <rect x="5" y="5" width="6" height="26" rx="3" fill="#0F172A"/>
+                        <rect x="5" y="5" width="6" height="26" rx="3" fill="currentColor"/>
                         <path d="M27 8L16 18" stroke="#7C3AED" stroke-width="6" stroke-linecap="round"/>
-                        <path d="M22.2 23.2L27 28" stroke="#0F172A" stroke-width="6" stroke-linecap="round"/>
+                        <path d="M22.2 23.2L27 28" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
                     </svg>
                 </span>
                 <span class="mobile-brand-wordmark">Kuker</span>
@@ -54,6 +56,10 @@
         </div>
         <div class="mobile-top-bar-end">
             <div class="mobile-header-actions" id="mobileHeaderActions">{% block mobile_header_actions %}{% endblock %}</div>
+            <button type="button" class="mobile-theme-btn" data-theme-toggle aria-pressed="false"
+                    aria-label="حالت تاریک" title="حالت تاریک">
+                <i class="fas fa-moon" data-theme-icon aria-hidden="true"></i>
+            </button>
             <button type="button" class="mobile-quick-profile-btn" id="mobileQuickProfileBtn"
                     onclick="toggleSidebar()" aria-label="پروفایل و تغییر شعبه"
                     title="{{ user.get_full_name|default:user.username }}">
@@ -74,9 +80,9 @@
                 <div class="sidebar-brand-inner">
                     <span class="sidebar-brand-mark" aria-hidden="true">
                         <svg width="30" height="30" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                            <rect x="5" y="5" width="6" height="26" rx="3" fill="#0F172A"/>
+                            <rect x="5" y="5" width="6" height="26" rx="3" fill="currentColor"/>
                             <path d="M27 8L16 18" stroke="#7C3AED" stroke-width="6" stroke-linecap="round"/>
-                            <path d="M22.2 23.2L27 28" stroke="#0F172A" stroke-width="6" stroke-linecap="round"/>
+                            <path d="M22.2 23.2L27 28" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
                         </svg>
                     </span>
                     <span class="sidebar-brand-wordmark">Kuker</span>
@@ -415,6 +421,14 @@
                     </button>
                 </div>
 
+                <!-- تغییر تم (روشن / تاریک) در منوی همبرگری موبایل -->
+                <div class="mobile-nav-theme">
+                    <button type="button" class="nav-item nav-item-theme" data-theme-toggle aria-pressed="false" aria-label="حالت تاریک" title="حالت تاریک">
+                        <i class="fas fa-moon" data-theme-icon aria-hidden="true"></i>
+                        <span data-theme-label>حالت تاریک</span>
+                    </button>
+                </div>
+
                 <!-- خروج از سیستم در منوی همبرگری موبایل — برای همه کاربران تا با اسکرول در دسترس باشد -->
                 <div class="mobile-nav-logout">
                     <form method="post" action="{% url 'logout' %}" data-pwa-clear-cache style="margin:0;">
@@ -427,8 +441,15 @@
 
             </nav>
 
-            <!-- Sidebar Footer — Clean Logout Action (Desktop Only; Mobile uses .mobile-nav-logout inside nav) -->
+            <!-- Sidebar Footer — Theme Toggle + Clean Logout Action (Desktop Only; Mobile uses .mobile-nav-logout inside nav) -->
             <div class="sidebar-footer">
+                <button type="button" class="theme-toggle-btn" data-theme-toggle aria-pressed="false" title="حالت تاریک" aria-label="حالت تاریک">
+                    <span class="theme-toggle-main">
+                        <i class="fas fa-moon" data-theme-icon aria-hidden="true"></i>
+                        <span data-theme-label>حالت تاریک</span>
+                    </span>
+                    <span class="theme-toggle-pill" aria-hidden="true"></span>
+                </button>
                 <form method="post" action="{% url 'logout' %}" data-pwa-clear-cache style="margin:0; width:100%;">
                     {% csrf_token %}
                     <button type="submit" class="logout-btn" title="خروج از سیستم" aria-label="خروج از سیستم">

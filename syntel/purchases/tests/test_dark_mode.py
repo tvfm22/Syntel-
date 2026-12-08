@@ -31,3 +31,36 @@ def test_theme_js_exposes_kuker_theme_api_and_guards():
         "typeof Chart",
     ):
         assert token in content, f"Missing expected token in theme.js: {token}"
+
+
+def test_dark_mode_css_defines_spec_tokens_and_third_party_skins():
+    css_path = STATIC_DIR / "css" / "dark_mode.css"
+    assert css_path.exists(), "syntel/frontend/static/css/dark_mode.css must exist"
+    css = css_path.read_text(encoding="utf-8")
+    for token in (
+        'html[data-theme="dark"]',
+        "--bg-page: #0B1120",
+        "--bg-sidebar: #0F172A",
+        "--bg-card: #111827",
+        "--text-primary: #F1F5F9",
+        "color-scheme: dark",
+        ".select2-container",
+        ".datepicker-plot-area",
+    ):
+        assert token in css, f"Missing expected token in dark_mode.css: {token}"
+
+
+def test_dashboard_layout_wires_dark_mode_assets_toggles_and_svg():
+    tpl = (TEMPLATES_DIR / "dashboard_layout.html").read_text(encoding="utf-8")
+    assert "css/dark_mode.css" in tpl
+    assert "js/theme.js" in tpl
+    assert tpl.count("data-theme-toggle") >= 3
+    assert 'fill="#0F172A"' not in tpl
+    assert 'stroke="#0F172A"' not in tpl
+
+
+def test_kuker_splash_supports_dark_theme_and_currentcolor_svg():
+    tpl = (TEMPLATES_DIR / "includes" / "kuker_splash.html").read_text(encoding="utf-8")
+    assert 'data-theme="dark"' in tpl
+    assert 'fill="#0F172A"' not in tpl
+    assert 'stroke="#0F172A"' not in tpl
