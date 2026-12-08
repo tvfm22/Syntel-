@@ -452,6 +452,16 @@ class TestRequestHelpers:
         req_empty.META.pop('REMOTE_ADDR', None)
         assert get_client_ip(req_empty) == '127.0.0.1'
 
+    def test_get_client_ip_rejects_malformed_and_supports_ipv6(self, rf):
+        req_unknown = _make_request(rf, remote_addr='10.0.0.9', forwarded_for='unknown, 10.0.0.1')
+        assert get_client_ip(req_unknown) == '10.0.0.9'
+
+        req_port = _make_request(rf, remote_addr='not-an-ip', forwarded_for='1.2.3.4:8080')
+        assert get_client_ip(req_port) == '127.0.0.1'
+
+        req_ipv6 = _make_request(rf, remote_addr='10.0.0.2', forwarded_for='2001:0db8::1, 10.0.0.1')
+        assert get_client_ip(req_ipv6) == '2001:db8::1'
+
     @override_settings(MCP_PUBLIC_BASE_URL='https://mcp.syntel.ir/')
     def test_build_public_base_url_prefers_setting_and_strips_slash(self, rf):
         req = _make_request(rf, host='internal:8000', secure=False)

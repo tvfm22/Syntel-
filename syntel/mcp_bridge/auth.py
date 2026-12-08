@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
@@ -48,14 +49,24 @@ class McpAuthError(Exception):
         super().__init__(message)
 
 
+def _normalize_ip(candidate: str | None) -> str | None:
+    raw = (candidate or '').strip()
+    if not raw:
+        return None
+    try:
+        return str(ipaddress.ip_address(raw))
+    except ValueError:
+        return None
+
+
 def get_client_ip(request: HttpRequest) -> str:
-    """Extract client IP honoring the first X-Forwarded-For entry, then REMOTE_ADDR."""
+    """Extract and validate client IP honoring X-Forwarded-For, then REMOTE_ADDR."""
     forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR', '')
     if forwarded_for:
-        first_ip = forwarded_for.split(',')[0].strip()
-        if first_ip:
+        first_ip = _normalize_ip(forwarded_for.split(',')[0])
+        if first_ip is not None:
             return first_ip
-    remote_addr = (request.META.get('REMOTE_ADDR') or '').strip()
+    remote_addr = _normalize_ip(request.META.get('REMOTE_ADDR'))
     return remote_addr or '127.0.0.1'
 
 
