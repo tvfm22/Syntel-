@@ -21,6 +21,7 @@ from drf_spectacular.views import (
     SpectacularSwaggerView,
 )
 from rest_framework.permissions import IsAdminUser
+from mcp_bridge import views as mcp_views
 from purchases import pwa
 
 logger = logging.getLogger(__name__)
@@ -150,6 +151,17 @@ urlpatterns = [
     path('manifest.webmanifest', pwa.manifest_view, name='pwa_manifest'),
     path('sw.js', pwa.service_worker_view, name='pwa_sw'),
     path('offline/', pwa.offline_view, name='pwa_offline'),
+    path(
+        '.well-known/oauth-protected-resource',
+        mcp_views.well_known_protected_resource,
+        name='mcp_well_known_protected_resource',
+    ),
+    path(
+        '.well-known/oauth-authorization-server',
+        mcp_views.well_known_authorization_server,
+        name='mcp_well_known_authorization_server',
+    ),
+    path('mcp/', include('mcp_bridge.urls')),
     path('', include('purchases.urls')),
     # API Documentation — restricted to admin users
     path(
