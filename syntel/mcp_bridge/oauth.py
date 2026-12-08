@@ -92,13 +92,21 @@ def validate_redirect_uri(uri: str) -> str:
         raise OAuthError('invalid_redirect_uri', 'Redirect URI must be a string.')
 
     cleaned = uri.strip()
-    if not cleaned or any(ch.isspace() for ch in cleaned) or len(cleaned) > 500:
+    if not cleaned or any(ch.isspace() for ch in cleaned) or '\\' in cleaned or len(cleaned) > 500:
         raise OAuthError('invalid_redirect_uri', 'Redirect URI is empty or malformed.')
 
     if '#' in cleaned:
         raise OAuthError('invalid_redirect_uri', 'Redirect URI must not contain a fragment.')
 
-    parsed = urlparse(cleaned)
+    try:
+        parsed = urlparse(cleaned)
+        port = parsed.port
+    except ValueError as exc:
+        raise OAuthError('invalid_redirect_uri', 'Redirect URI is malformed.') from exc
+
+    if port is not None and not (1 <= port <= 65535):
+        raise OAuthError('invalid_redirect_uri', 'Redirect URI port is out of range.')
+
     if parsed.fragment or parsed.username is not None or parsed.password is not None:
         raise OAuthError('invalid_redirect_uri', 'Redirect URI contains disallowed components.')
 

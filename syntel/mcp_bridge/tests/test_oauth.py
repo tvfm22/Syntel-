@@ -244,6 +244,23 @@ class TestDynamicClientRegistration:
             assert resp.json()['error'] == 'invalid_redirect_uri'
 
     @override_settings(MCP_OAUTH_ALLOWED_REDIRECT_HOSTS=[])
+    def test_dcr_rejects_malformed_ipv6_invalid_ports_and_backslashes(self, client):
+        malformed_uris = [
+            'https://[invalid/cb',
+            'https://claude.ai:abc/cb',
+            'https://claude.ai:99999/cb',
+            'https://evil.example\\@gemini.google.com/cb',
+        ]
+        for uri in malformed_uris:
+            resp = client.post(
+                '/mcp/oauth/register',
+                data=json.dumps({'client_name': 'Malformed Client', 'redirect_uris': [uri]}),
+                content_type='application/json',
+            )
+            assert resp.status_code == 400, f'Expected 400 for {uri}, got {resp.status_code}'
+            assert resp.json()['error'] == 'invalid_redirect_uri'
+
+    @override_settings(MCP_OAUTH_ALLOWED_REDIRECT_HOSTS=[])
     def test_dcr_accepts_https_and_loopback_uris_and_returns_201(self, client):
         resp = client.post(
             '/mcp/oauth/register',
