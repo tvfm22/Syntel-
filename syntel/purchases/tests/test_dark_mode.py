@@ -64,3 +64,31 @@ def test_kuker_splash_supports_dark_theme_and_currentcolor_svg():
     assert 'data-theme="dark"' in tpl
     assert 'fill="#0F172A"' not in tpl
     assert 'stroke="#0F172A"' not in tpl
+
+
+def test_project_css_files_have_no_bare_light_surface_backgrounds():
+    import re
+    css_dir = STATIC_DIR / "css"
+    bare_light_bg = re.compile(
+        r"background(?:-color)?\s*:\s*(?:#fff(?:fff)?|#f8fafc|#f1f5f9|#fafafa|#f4f6fb|white)\s*(?:!important)?\s*;",
+        re.IGNORECASE,
+    )
+    offenders = {}
+    for css_file in sorted(css_dir.glob("*.css")):
+        if css_file.name == "dark_mode.css":
+            continue
+        lines = css_file.read_text(encoding="utf-8").splitlines()
+        in_root = False
+        hits = []
+        for idx, line in enumerate(lines, start=1):
+            stripped = line.strip()
+            if stripped.startswith(":root"):
+                in_root = True
+            if in_root and "}" in stripped:
+                in_root = False
+                continue
+            if not in_root and bare_light_bg.search(line):
+                hits.append(f"L{idx}: {stripped}")
+        if hits:
+            offenders[css_file.name] = hits
+    assert not offenders, f"Found bare light surface backgrounds in CSS files: {offenders}"
