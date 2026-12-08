@@ -214,6 +214,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'django.contrib.humanize',
     'purchases',
+    'mcp_bridge',
     'rest_framework',
     'rest_framework.authtoken',
     'drf_spectacular',
@@ -428,5 +429,30 @@ LOGGING = {
             'level': _LOG_LEVEL,
             'propagate': False,
         },
+        'mcp_bridge': {
+            'handlers': ['console'],
+            'level': _LOG_LEVEL,
+            'propagate': False,
+        },
     },
 }
+
+# =============================================================================
+# MCP Bridge Settings
+# =============================================================================
+MCP_ENABLED = os.environ.get('MCP_ENABLED', 'False').strip().lower() in ('true', '1', 'yes')
+MCP_OAUTH_ENABLED = os.environ.get('MCP_OAUTH_ENABLED', 'False').strip().lower() in ('true', '1', 'yes')
+MCP_PUBLIC_BASE_URL = os.environ.get('MCP_PUBLIC_BASE_URL', '').strip()
+MCP_MAX_BATCH_ROWS = int(os.environ.get('MCP_MAX_BATCH_ROWS', 500))
+MCP_PENDING_TTL_SECONDS = int(os.environ.get('MCP_PENDING_TTL_SECONDS', 1800))
+MCP_SQL_MAX_ROWS = int(os.environ.get('MCP_SQL_MAX_ROWS', 200))
+MCP_SQL_TIMEOUT_SECONDS = int(os.environ.get('MCP_SQL_TIMEOUT_SECONDS', 10))
+MCP_RATE_LIMIT_READ_PER_MIN = int(os.environ.get('MCP_RATE_LIMIT_READ_PER_MIN', 60))
+MCP_RATE_LIMIT_WRITE_PER_MIN = int(os.environ.get('MCP_RATE_LIMIT_WRITE_PER_MIN', 15))
+_raw_mcp_redirect_hosts = os.environ.get(
+    'MCP_OAUTH_ALLOWED_REDIRECT_HOSTS',
+    'claude.ai,claude.com,localhost,127.0.0.1',
+)
+MCP_OAUTH_ALLOWED_REDIRECT_HOSTS = [
+    h.strip() for h in _raw_mcp_redirect_hosts.split(',') if h.strip()
+]

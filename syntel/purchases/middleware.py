@@ -45,6 +45,8 @@ class CafeMiddleware:
         "/manifest.webmanifest",
         "/sw.js",
         "/offline/",
+        "/mcp/",
+        "/.well-known/",
     ]
 
     # Role هایی که باید کافه انتخاب کنند
