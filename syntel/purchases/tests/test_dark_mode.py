@@ -41,11 +41,17 @@ def test_dark_mode_css_defines_spec_tokens_and_third_party_skins():
         'html[data-theme="dark"]',
         "--bg-page: #0B1120",
         "--bg-sidebar: #0F172A",
-        "--bg-card: #111827",
+        "--bg-card: #131D31",
         "--text-primary: #F1F5F9",
         "color-scheme: dark",
         ".select2-container",
         ".datepicker-plot-area",
+        ".products-page",
+        ".users-page",
+        ".ui-table-scroll",
+        ".ui-btn-success",
+        ".cogs-chip.is-cost",
+        ".nav-section-title",
     ):
         assert token in css, f"Missing expected token in dark_mode.css: {token}"
 
@@ -54,6 +60,9 @@ def test_dashboard_layout_wires_dark_mode_assets_toggles_and_svg():
     tpl = (TEMPLATES_DIR / "dashboard_layout.html").read_text(encoding="utf-8")
     assert "css/dark_mode.css" in tpl
     assert "js/theme.js" in tpl
+    assert tpl.index("css/dark_mode.css") > tpl.index("block extra_css"), (
+        "dark_mode.css must load AFTER {% block extra_css %} so page stylesheets cannot override dark tokens"
+    )
     assert tpl.count("data-theme-toggle") >= 3
     assert 'fill="#0F172A"' not in tpl
     assert 'stroke="#0F172A"' not in tpl
