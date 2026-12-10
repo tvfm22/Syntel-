@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from datetime import timedelta
 from functools import wraps
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
@@ -22,7 +23,14 @@ from mcp_bridge.auth import (
     build_public_base_url,
     get_client_ip,
 )
-from mcp_bridge.models import McpOAuthClient, McpPendingChange, McpSettings
+from mcp_bridge.models import (
+    McpApiKey,
+    McpAuditLog,
+    McpOAuthClient,
+    McpOAuthToken,
+    McpPendingChange,
+    McpSettings,
+)
 from mcp_bridge.oauth import (
     OAuthError,
     build_authorization_server_metadata,
@@ -642,3 +650,227 @@ def approval_decide_view(request: HttpRequest, proposal_id: UUID) -> HttpRespons
         return HttpResponse(str(exc), status=403)
 
     return redirect('mcp_bridge:mcp_approval_detail', proposal_id=proposal_id)
+
+
+def _attach_fallback_cafe(request: HttpRequest) -> None:
+    """Ensure request.cafe is populated so dashboard_layout.html sidebar URLs always resolve."""
+    current_cafe = getattr(request, 'cafe', None)
+    if current_cafe is not None and getattr(current_cafe, 'is_active', False):
+        return
+    selected_id = request.session.get('selected_cafe_id')
+    if selected_id and Cafe.objects.filter(pk=selected_id, is_active=True).exists():
+        return
+    user_cafe = getattr(request.user, 'cafe', None)
+    if user_cafe is not None and getattr(user_cafe, 'is_active', False):
+        request.cafe = user_cafe
+        return
+    fallback_cafe = Cafe.objects.filter(is_active=True).order_by('id').first()
+    if fallback_cafe is not None:
+        request.cafe = fallback_cafe
+
+
+@login_required(login_url='/login/')
+@require_GET
+def mcp_dashboard_view(request: HttpRequest) -> HttpResponse:
+    """Native MCP Management Panel inside Syntel's Admin/Manager Dashboard UI."""
+    user = request.user
+    if not isinstance(user, User) or not is_senior_mcp_user(user):
+        return HttpResponse('دسترسی پنل مدیریت MCP فقط برای کاربران ارشد مجاز است.', status=403)
+
+    _attach_fallback_cafe(request)
+
+    new_raw_key = request.session.pop('_mcp_new_raw_key', None)
+    is_global, allowed_cafe_ids = resolve_allowed_cafes(user, None)
+    now = timezone.now()
+
+    if is_global:
+        available_cafes = list(Cafe.objects.filter(is_active=True).order_by('name'))
+        api_keys = list(
+            McpApiKey.objects.select_related('user')
+            .prefetch_related('allowed_cafes')
+            .order_by('-created_at')
+        )
+        oauth_tokens = list(
+            McpOAuthToken.objects.select_related('client', 'user')
+            .filter(revoked_at__isnull=True, rotated_at__isnull=True)
+            .order_by('-created_at')
+        )
+    else:
+        available_cafes = list(
+            Cafe.objects.filter(pk__in=allowed_cafe_ids, is_active=True).order_by('name')
+        )
+        api_keys = list(
+            McpApiKey.objects.select_related('user')
+            .prefetch_related('allowed_cafes')
+            .filter(user=user)
+            .order_by('-created_at')
+        )
+        oauth_tokens = list(
+            McpOAuthToken.objects.select_related('client', 'user')
+            .filter(user=user, revoked_at__isnull=True, rotated_at__isnull=True)
+            .order_by('-created_at')
+        )
+
+    pending_qs = McpPendingChange.objects.filter(
+        status='pending_approval',
+        expires_at__gt=now,
+    )
+    pending_count = scope_queryset_to_cafes(pending_qs, is_global, allowed_cafe_ids).count()
+
+    logs_qs = McpAuditLog.objects.select_related('acting_user', 'cafe', 'api_key').order_by('-created_at')
+    recent_logs = list(scope_queryset_to_cafes(logs_qs, is_global, allowed_cafe_ids)[:10])
+
+    return render(
+        request,
+        'mcp_bridge/dashboard.html',
+        {
+            'mcp_endpoint_url': f'{build_public_base_url(request)}/mcp/',
+            'mcp_enabled': bool(getattr(settings, 'MCP_ENABLED', False)),
+            'mcp_oauth_enabled': bool(getattr(settings, 'MCP_OAUTH_ENABLED', False)),
+            'mcp_settings': McpSettings.get_solo(),
+            'is_global': is_global,
+            'available_cafes': available_cafes,
+            'api_keys': api_keys,
+            'oauth_tokens': oauth_tokens,
+            'pending_count': pending_count,
+            'recent_logs': recent_logs,
+            'new_raw_key': new_raw_key,
+            'now': now,
+        },
+    )
+
+
+@login_required(login_url='/login/')
+@require_POST
+def mcp_dashboard_settings_view(request: HttpRequest) -> HttpResponse:
+    """Update global MCP Kill Switch and Read-Only Mode (global senior admins only)."""
+    user = request.user
+    if not isinstance(user, User) or not is_senior_mcp_user(user):
+        return HttpResponse('دسترسی تغییر تنظیمات MCP فقط برای کاربران ارشد مجاز است.', status=403)
+
+    is_global, _ = resolve_allowed_cafes(user, None)
+    if not is_global:
+        return HttpResponse('تغییر تنظیمات سراسری MCP فقط برای مدیران ارشد سراسری مجاز است.', status=403)
+
+    truthy = {'on', 'true', '1', 'yes'}
+    is_enabled = (request.POST.get('is_enabled') or '').strip().lower() in truthy
+    read_only_mode = (request.POST.get('read_only_mode') or '').strip().lower() in truthy
+
+    mcp_settings = McpSettings.get_solo()
+    mcp_settings.is_enabled = is_enabled
+    mcp_settings.read_only_mode = read_only_mode
+    mcp_settings.save()
+
+    messages.success(request, 'تنظیمات سراسری MCP با موفقیت ذخیره شد.')
+    return redirect('mcp_bridge:mcp_dashboard')
+
+
+@login_required(login_url='/login/')
+@require_POST
+def mcp_dashboard_key_create_view(request: HttpRequest) -> HttpResponse:
+    """Create a new MCP API key scoped to the user's allowed cafes and reveal token once."""
+    user = request.user
+    if not isinstance(user, User) or not is_senior_mcp_user(user):
+        return HttpResponse('دسترسی ساخت کلید MCP فقط برای کاربران ارشد مجاز است.', status=403)
+
+    name = (request.POST.get('name') or '').strip()
+    if not name or len(name) > 150:
+        messages.error(request, 'نام کلید API الزامی است و باید حداکثر ۱۵۰ کاراکتر باشد.')
+        return redirect('mcp_bridge:mcp_dashboard')
+
+    scope = (request.POST.get('scope') or '').strip()
+    if scope not in ('read_only', 'read_write'):
+        messages.error(request, 'سطح دسترسی انتخاب‌شده نامعتبر است.')
+        return redirect('mcp_bridge:mcp_dashboard')
+
+    expires_at = None
+    raw_expires_days = (request.POST.get('expires_days') or '').strip()
+    if raw_expires_days:
+        try:
+            expires_days = int(raw_expires_days)
+        except ValueError:
+            messages.error(request, 'تعداد روز انقضا باید عدد صحیح مثبت باشد.')
+            return redirect('mcp_bridge:mcp_dashboard')
+        if expires_days < 1 or expires_days > 3650:
+            messages.error(request, 'تعداد روز انقضا باید بین ۱ تا ۳۶۵۰ روز باشد.')
+            return redirect('mcp_bridge:mcp_dashboard')
+        expires_at = timezone.now() + timedelta(days=expires_days)
+
+    parsed_cafe_ids: list[int] = []
+    for raw_cid in request.POST.getlist('cafe_ids'):
+        raw_cid_clean = raw_cid.strip()
+        if not raw_cid_clean:
+            continue
+        try:
+            parsed_cafe_ids.append(int(raw_cid_clean))
+        except ValueError:
+            messages.error(request, 'شناسه کافه نامعتبر است.')
+            return redirect('mcp_bridge:mcp_dashboard')
+
+    _, clamped_cafe_ids = resolve_allowed_cafes(user, parsed_cafe_ids or None)
+
+    raw_token, key_prefix, key_hash = McpApiKey.generate_key()
+    key = McpApiKey.objects.create(
+        name=name,
+        key_prefix=key_prefix,
+        key_hash=key_hash,
+        user=user,
+        scope=scope,
+        is_active=True,
+        expires_at=expires_at,
+    )
+    if clamped_cafe_ids:
+        key.allowed_cafes.set(Cafe.objects.filter(pk__in=clamped_cafe_ids, is_active=True))
+
+    request.session['_mcp_new_raw_key'] = {
+        'raw_token': raw_token,
+        'name': key.name,
+        'scope': key.scope,
+    }
+    messages.success(request, f'کلید API «{key.name}» با موفقیت ایجاد شد. توکن را همین الان ذخیره کنید.')
+    return redirect('mcp_bridge:mcp_dashboard')
+
+
+@login_required(login_url='/login/')
+@require_POST
+def mcp_dashboard_key_toggle_view(request: HttpRequest, key_id: int) -> HttpResponse:
+    """Activate or revoke an MCP API key (owner or global senior admin)."""
+    user = request.user
+    if not isinstance(user, User) or not is_senior_mcp_user(user):
+        return HttpResponse('دسترسی تغییر وضعیت کلید MCP فقط برای کاربران ارشد مجاز است.', status=403)
+
+    key = get_object_or_404(McpApiKey, pk=key_id)
+    is_global, _ = resolve_allowed_cafes(user, None)
+    if not is_global and key.user_id != user.id:
+        return HttpResponse('شما مجاز به تغییر کلید کاربران دیگر نیستید.', status=403)
+
+    key.is_active = not key.is_active
+    key.save(update_fields=['is_active'])
+
+    if key.is_active:
+        messages.success(request, f'کلید «{key.name}» فعال شد.')
+    else:
+        messages.info(request, f'کلید «{key.name}» غیرفعال (لغو) شد.')
+    return redirect('mcp_bridge:mcp_dashboard')
+
+
+@login_required(login_url='/login/')
+@require_POST
+def mcp_dashboard_oauth_revoke_view(request: HttpRequest, token_id: int) -> HttpResponse:
+    """Revoke an active OAuth 2.1 session and its entire refresh-token family."""
+    user = request.user
+    if not isinstance(user, User) or not is_senior_mcp_user(user):
+        return HttpResponse('دسترسی لغو نشست OAuth فقط برای کاربران ارشد مجاز است.', status=403)
+
+    tok = get_object_or_404(McpOAuthToken.objects.select_related('client'), pk=token_id)
+    is_global, _ = resolve_allowed_cafes(user, None)
+    if not is_global and tok.user_id != user.id:
+        return HttpResponse('شما مجاز به لغو نشست کاربران دیگر نیستید.', status=403)
+
+    McpOAuthToken.objects.filter(
+        family_id=tok.family_id,
+        revoked_at__isnull=True,
+    ).update(revoked_at=timezone.now())
+
+    messages.info(request, f'نشست OAuth کلاینت «{tok.client.client_name}» به‌طور کامل لغو شد.')
+    return redirect('mcp_bridge:mcp_dashboard')

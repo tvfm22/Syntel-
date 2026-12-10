@@ -1,0 +1,827 @@
+{% extends 'dashboard_layout.html' %}
+
+{% block title %}اتصال هوشمند (MCP) - Kuker{% endblock %}
+{% block mobile_title %}اتصال هوشمند (MCP){% endblock %}
+
+{% block extra_css %}
+<style>
+    .mcp-panel {
+        max-width: 1200px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        padding-bottom: 32px;
+    }
+
+    .mcp-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        background: var(--bg-card, #ffffff);
+        border: 1px solid var(--border-default, #e2e8f0);
+        border-radius: 16px;
+        padding: 20px 24px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+
+    .mcp-header-title {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+    }
+
+    .mcp-header-icon {
+        width: 46px;
+        height: 46px;
+        border-radius: 12px;
+        background: rgba(124, 58, 237, 0.12);
+        color: #7c3aed;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+        flex-shrink: 0;
+    }
+
+    .mcp-header h1 {
+        font-size: 20px;
+        font-weight: 800;
+        margin: 0;
+        color: var(--text-primary, #0f172a);
+    }
+
+    .mcp-header p {
+        font-size: 13px;
+        margin: 4px 0 0;
+        color: var(--text-secondary, #64748b);
+    }
+
+    .mcp-approval-cta {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 16px;
+        border-radius: 12px;
+        background: #7c3aed;
+        color: #ffffff;
+        text-decoration: none;
+        font-weight: 700;
+        font-size: 13.5px;
+        transition: background 0.15s ease, transform 0.15s ease;
+    }
+
+    .mcp-approval-cta:hover {
+        background: #6d28d9;
+        color: #ffffff;
+        transform: translateY(-1px);
+    }
+
+    .mcp-count-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 24px;
+        height: 24px;
+        padding: 0 7px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 800;
+        background: rgba(255, 255, 255, 0.22);
+        color: #ffffff;
+    }
+
+    .mcp-count-badge.has-pending {
+        background: #f59e0b;
+        color: #111827;
+    }
+
+    .mcp-token-banner {
+        background: rgba(16, 185, 129, 0.1);
+        border: 1.5px solid rgba(16, 185, 129, 0.45);
+        border-radius: 16px;
+        padding: 18px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .mcp-token-banner-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: var(--text-primary, #0f172a);
+        font-weight: 800;
+        font-size: 14.5px;
+    }
+
+    .mcp-token-banner-head i {
+        color: #10b981;
+        font-size: 18px;
+    }
+
+    .mcp-token-warning {
+        font-size: 13px;
+        color: var(--text-secondary, #475569);
+        margin: 0;
+    }
+
+    .mcp-copy-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .mcp-code-box {
+        flex: 1 1 280px;
+        direction: ltr;
+        text-align: left;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 13px;
+        padding: 10px 14px;
+        border-radius: 10px;
+        background: var(--bg-subtle, #f8fafc);
+        border: 1px solid var(--border-default, #cbd5e1);
+        color: var(--text-primary, #0f172a);
+        word-break: break-all;
+        user-select: all;
+    }
+
+    .mcp-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 9px 15px;
+        border-radius: 10px;
+        border: 1px solid transparent;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+
+    .mcp-btn-primary {
+        background: #7c3aed;
+        color: #ffffff;
+    }
+
+    .mcp-btn-primary:hover {
+        background: #6d28d9;
+    }
+
+    .mcp-btn-outline {
+        background: var(--bg-card, #ffffff);
+        color: var(--text-primary, #0f172a);
+        border-color: var(--border-default, #cbd5e1);
+    }
+
+    .mcp-btn-outline:hover {
+        border-color: #7c3aed;
+        color: #7c3aed;
+    }
+
+    .mcp-btn-danger {
+        background: rgba(239, 68, 68, 0.12);
+        color: #dc2626;
+        border-color: rgba(239, 68, 68, 0.25);
+    }
+
+    .mcp-btn-danger:hover {
+        background: #dc2626;
+        color: #ffffff;
+    }
+
+    .mcp-btn-success {
+        background: rgba(16, 185, 129, 0.12);
+        color: #059669;
+        border-color: rgba(16, 185, 129, 0.25);
+    }
+
+    .mcp-btn-success:hover {
+        background: #059669;
+        color: #ffffff;
+    }
+
+    .mcp-btn-sm {
+        padding: 6px 11px;
+        font-size: 12px;
+        border-radius: 8px;
+    }
+
+    .mcp-grid-2 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+        gap: 20px;
+    }
+
+    .mcp-card {
+        background: var(--bg-card, #ffffff);
+        border: 1px solid var(--border-default, #e2e8f0);
+        border-radius: 16px;
+        padding: 20px 22px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+
+    .mcp-card-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 16px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--border-default, #e2e8f0);
+    }
+
+    .mcp-card-title {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        font-size: 15.5px;
+        font-weight: 800;
+        margin: 0;
+        color: var(--text-primary, #0f172a);
+    }
+
+    .mcp-card-title i {
+        color: #7c3aed;
+    }
+
+    .mcp-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 14px;
+    }
+
+    .mcp-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 11px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .mcp-pill-ok {
+        background: rgba(16, 185, 129, 0.14);
+        color: #059669;
+    }
+
+    .mcp-pill-warn {
+        background: rgba(245, 158, 11, 0.16);
+        color: #b45309;
+    }
+
+    .mcp-pill-off {
+        background: rgba(239, 68, 68, 0.14);
+        color: #dc2626;
+    }
+
+    .mcp-pill-neutral {
+        background: rgba(100, 116, 139, 0.14);
+        color: var(--text-secondary, #475569);
+    }
+
+    .mcp-switch-list {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+
+    .mcp-switch-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 12px 14px;
+        border-radius: 12px;
+        background: var(--bg-subtle, #f8fafc);
+        border: 1px solid var(--border-default, #e2e8f0);
+        cursor: pointer;
+    }
+
+    .mcp-switch-item input[type="checkbox"] {
+        margin-top: 3px;
+        width: 17px;
+        height: 17px;
+        accent-color: #7c3aed;
+        cursor: pointer;
+    }
+
+    .mcp-switch-title {
+        display: block;
+        font-weight: 700;
+        font-size: 13.5px;
+        color: var(--text-primary, #0f172a);
+    }
+
+    .mcp-switch-desc {
+        display: block;
+        font-size: 12px;
+        color: var(--text-secondary, #64748b);
+        margin-top: 2px;
+    }
+
+    .mcp-form-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 14px;
+        margin-bottom: 14px;
+    }
+
+    .mcp-field label {
+        display: block;
+        font-size: 12.5px;
+        font-weight: 700;
+        color: var(--text-primary, #0f172a);
+        margin-bottom: 6px;
+    }
+
+    .mcp-input,
+    .mcp-select {
+        width: 100%;
+        padding: 9px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--border-default, #cbd5e1);
+        background: var(--bg-subtle, #f8fafc);
+        color: var(--text-primary, #0f172a);
+        font-size: 13px;
+    }
+
+    .mcp-cafe-checks {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 14px;
+    }
+
+    .mcp-cafe-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 11px;
+        border-radius: 10px;
+        border: 1px solid var(--border-default, #cbd5e1);
+        background: var(--bg-subtle, #f8fafc);
+        font-size: 12.5px;
+        color: var(--text-primary, #0f172a);
+        cursor: pointer;
+    }
+
+    .mcp-cafe-chip input {
+        accent-color: #7c3aed;
+    }
+
+    .mcp-table-wrap {
+        overflow-x: auto;
+        border-radius: 12px;
+        border: 1px solid var(--border-default, #e2e8f0);
+    }
+
+    .mcp-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+    }
+
+    .mcp-table th,
+    .mcp-table td {
+        padding: 11px 13px;
+        text-align: right;
+        border-bottom: 1px solid var(--border-default, #e2e8f0);
+        vertical-align: middle;
+    }
+
+    .mcp-table th {
+        background: var(--bg-subtle, #f8fafc);
+        font-weight: 700;
+        font-size: 12px;
+        color: var(--text-secondary, #64748b);
+        white-space: nowrap;
+    }
+
+    .mcp-table tr:last-child td {
+        border-bottom: none;
+    }
+
+    .mcp-mono {
+        direction: ltr;
+        unicode-bidi: isolate;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 12px;
+    }
+
+    .mcp-empty {
+        text-align: center;
+        padding: 26px 16px;
+        color: var(--text-secondary, #64748b);
+        font-size: 13px;
+    }
+
+    .mcp-divider {
+        margin: 18px 0;
+        border: 0;
+        border-top: 1px solid var(--border-default, #e2e8f0);
+    }
+
+    [data-theme="dark"] .mcp-pill-ok {
+        color: #34d399;
+    }
+
+    [data-theme="dark"] .mcp-pill-warn {
+        color: #fbbf24;
+    }
+
+    [data-theme="dark"] .mcp-pill-off {
+        color: #f87171;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mcp-panel">
+    <section class="mcp-header">
+        <div class="mcp-header-title">
+            <div class="mcp-header-icon" aria-hidden="true">
+                <i class="fas fa-robot"></i>
+            </div>
+            <div>
+                <h1>اتصال هوشمند (MCP)</h1>
+                <p>مدیریت کلیدهای API، نشست‌های OAuth 2.1، تنظیمات امنیتی و گزارش‌های حسابرسی</p>
+            </div>
+        </div>
+        <a href="{% url 'mcp_bridge:mcp_approval_list' %}" class="mcp-approval-cta">
+            <i class="fas fa-shield-alt" aria-hidden="true"></i>
+            <span>تایید تغییرات MCP</span>
+            <span class="mcp-count-badge{% if pending_count %} has-pending{% endif %}">{{ pending_count }}</span>
+        </a>
+    </section>
+
+    {% if new_raw_key %}
+    <section class="mcp-token-banner" role="alert">
+        <div class="mcp-token-banner-head">
+            <i class="fas fa-key" aria-hidden="true"></i>
+            <span>کلید API «{{ new_raw_key.name }}» ایجاد شد (سطح دسترسی: {% if new_raw_key.scope == 'read_write' %}خواندن و نوشتن{% else %}فقط خواندنی{% endif %})</span>
+        </div>
+        <p class="mcp-token-warning">
+            این توکن فقط همین یک‌بار نمایش داده می‌شود و پس از بارگذاری مجدد صفحه قابل بازیابی نیست. همین الان آن را در مکان امن ذخیره کنید.
+        </p>
+        <div class="mcp-copy-row">
+            <code class="mcp-code-box" id="mcpNewRawToken">{{ new_raw_key.raw_token }}</code>
+            <button type="button" class="mcp-btn mcp-btn-primary" data-copy-target="mcpNewRawToken">
+                <i class="fas fa-copy" aria-hidden="true"></i>
+                <span>کپی توکن</span>
+            </button>
+        </div>
+    </section>
+    {% endif %}
+
+    <div class="mcp-grid-2">
+        <section class="mcp-card">
+            <div class="mcp-card-header">
+                <h2 class="mcp-card-title">
+                    <i class="fas fa-plug" aria-hidden="true"></i>
+                    <span>اطلاعات اتصال سرور MCP</span>
+                </h2>
+            </div>
+            <label for="mcpEndpointCode" style="display:block;font-size:12.5px;font-weight:700;margin-bottom:6px;color:var(--text-secondary,#64748b);">
+                آدرس نقطه اتصال (MCP Endpoint URL)
+            </label>
+            <div class="mcp-copy-row">
+                <code class="mcp-code-box" id="mcpEndpointCode">{{ mcp_endpoint_url }}</code>
+                <button type="button" class="mcp-btn mcp-btn-outline" data-copy-target="mcpEndpointCode">
+                    <i class="fas fa-copy" aria-hidden="true"></i>
+                    <span>کپی آدرس</span>
+                </button>
+            </div>
+            <div class="mcp-pills">
+                {% if mcp_enabled %}
+                <span class="mcp-pill mcp-pill-ok"><i class="fas fa-check-circle" aria-hidden="true"></i> MCP_ENABLED فعال</span>
+                {% else %}
+                <span class="mcp-pill mcp-pill-off"><i class="fas fa-times-circle" aria-hidden="true"></i> MCP_ENABLED غیرفعال</span>
+                {% endif %}
+
+                {% if mcp_oauth_enabled %}
+                <span class="mcp-pill mcp-pill-ok"><i class="fas fa-check-circle" aria-hidden="true"></i> OAuth 2.1 فعال</span>
+                {% else %}
+                <span class="mcp-pill mcp-pill-neutral"><i class="fas fa-minus-circle" aria-hidden="true"></i> OAuth 2.1 غیرفعال</span>
+                {% endif %}
+
+                {% if not mcp_settings.is_enabled %}
+                <span class="mcp-pill mcp-pill-off"><i class="fas fa-power-off" aria-hidden="true"></i> کلید اضطراری (Kill Switch) فعال</span>
+                {% elif mcp_settings.read_only_mode %}
+                <span class="mcp-pill mcp-pill-warn"><i class="fas fa-lock" aria-hidden="true"></i> حالت فقط خواندنی</span>
+                {% else %}
+                <span class="mcp-pill mcp-pill-ok"><i class="fas fa-shield-alt" aria-hidden="true"></i> سرویس آماده به کار</span>
+                {% endif %}
+            </div>
+        </section>
+
+        {% if is_global %}
+        <section class="mcp-card">
+            <div class="mcp-card-header">
+                <h2 class="mcp-card-title">
+                    <i class="fas fa-sliders-h" aria-hidden="true"></i>
+                    <span>کلید اضطراری و حالت فقط خواندنی</span>
+                </h2>
+            </div>
+            <form method="post" action="{% url 'mcp_bridge:mcp_dashboard_settings' %}">
+                {% csrf_token %}
+                <div class="mcp-switch-list">
+                    <label class="mcp-switch-item">
+                        <input type="checkbox" name="is_enabled" {% if mcp_settings.is_enabled %}checked{% endif %}>
+                        <span>
+                            <span class="mcp-switch-title">فعال بودن سرویس MCP (Kill Switch)</span>
+                            <span class="mcp-switch-desc">در صورت غیرفعال کردن، تمام درخواست‌های MCP بلافاصله با خطای ۵۰۳ متوقف می‌شوند.</span>
+                        </span>
+                    </label>
+                    <label class="mcp-switch-item">
+                        <input type="checkbox" name="read_only_mode" {% if mcp_settings.read_only_mode %}checked{% endif %}>
+                        <span>
+                            <span class="mcp-switch-title">حالت فقط خواندنی سراسری (Read-Only Mode)</span>
+                            <span class="mcp-switch-desc">گزارش‌گیری و خواندن اطلاعات مجاز است اما ثبت یا اعمال هرگونه تغییر مسدود می‌شود.</span>
+                        </span>
+                    </label>
+                </div>
+                <button type="submit" class="mcp-btn mcp-btn-primary">
+                    <i class="fas fa-save" aria-hidden="true"></i>
+                    <span>ذخیره تنظیمات سراسری</span>
+                </button>
+            </form>
+        </section>
+        {% endif %}
+    </div>
+
+    <section class="mcp-card">
+        <div class="mcp-card-header">
+            <h2 class="mcp-card-title">
+                <i class="fas fa-key" aria-hidden="true"></i>
+                <span>کلیدهای API دسترسی MCP</span>
+            </h2>
+        </div>
+
+        <form method="post" action="{% url 'mcp_bridge:mcp_dashboard_key_create' %}">
+            {% csrf_token %}
+            <div class="mcp-form-grid">
+                <div class="mcp-field">
+                    <label for="mcpKeyName">نام کلید</label>
+                    <input type="text" id="mcpKeyName" name="name" class="mcp-input" maxlength="150" required placeholder="مثلاً: کلید تحلیل Claude">
+                </div>
+                <div class="mcp-field">
+                    <label for="mcpKeyScope">سطح دسترسی</label>
+                    <select id="mcpKeyScope" name="scope" class="mcp-select">
+                        <option value="read_only">فقط خواندنی (read_only)</option>
+                        <option value="read_write">خواندن و نوشتن با تایید انسانی (read_write)</option>
+                    </select>
+                </div>
+                <div class="mcp-field">
+                    <label for="mcpKeyExpiresDays">انقضا (روز - اختیاری)</label>
+                    <input type="number" id="mcpKeyExpiresDays" name="expires_days" class="mcp-input" min="1" max="3650" placeholder="مثلاً 90 (خالی = بدون انقضا)">
+                </div>
+            </div>
+
+            {% if available_cafes %}
+            <div class="mcp-field" style="margin-bottom:14px;">
+                <label>کافه‌های مجاز {% if is_global %}<span style="font-weight:400;color:var(--text-secondary,#64748b);">(بدون انتخاب = دسترسی به همه کافه‌ها)</span>{% endif %}</label>
+                <div class="mcp-cafe-checks">
+                    {% for cafe in available_cafes %}
+                    <label class="mcp-cafe-chip">
+                        <input type="checkbox" name="cafe_ids" value="{{ cafe.id }}" {% if not is_global %}checked{% endif %}>
+                        <span>{{ cafe.name }}</span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            <button type="submit" class="mcp-btn mcp-btn-primary">
+                <i class="fas fa-plus" aria-hidden="true"></i>
+                <span>ایجاد کلید جدید</span>
+            </button>
+        </form>
+
+        <hr class="mcp-divider">
+
+        {% if api_keys %}
+        <div class="mcp-table-wrap">
+            <table class="mcp-table">
+                <thead>
+                    <tr>
+                        <th>نام کلید</th>
+                        <th>پیشوند</th>
+                        {% if is_global %}<th>کاربر</th>{% endif %}
+                        <th>سطح دسترسی</th>
+                        <th>کافه‌ها</th>
+                        <th>آخرین استفاده</th>
+                        <th>وضعیت</th>
+                        <th>عملیات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for key in api_keys %}
+                    <tr>
+                        <td><strong>{{ key.name }}</strong></td>
+                        <td><span class="mcp-mono">{{ key.key_prefix }}...</span></td>
+                        {% if is_global %}
+                        <td>{{ key.user.get_full_name|default:key.user.username }}</td>
+                        {% endif %}
+                        <td>
+                            {% if key.scope == 'read_write' %}
+                            <span class="mcp-pill mcp-pill-warn">خواندن و نوشتن</span>
+                            {% else %}
+                            <span class="mcp-pill mcp-pill-neutral">فقط خواندنی</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% with cafes=key.allowed_cafes.all %}
+                                {% if cafes %}
+                                    {% for c in cafes %}{{ c.name }}{% if not forloop.last %}، {% endif %}{% endfor %}
+                                {% else %}
+                                    همه کافه‌ها
+                                {% endif %}
+                            {% endwith %}
+                        </td>
+                        <td>
+                            {% if key.last_used_at %}
+                            <span class="mcp-mono">{{ key.last_used_at|date:"Y-m-d H:i" }}</span>
+                            {% else %}
+                            —
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if key.is_active %}
+                            <span class="mcp-pill mcp-pill-ok">فعال</span>
+                            {% else %}
+                            <span class="mcp-pill mcp-pill-off">غیرفعال</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <form method="post" action="{% url 'mcp_bridge:mcp_dashboard_key_toggle' key.id %}" style="margin:0;">
+                                {% csrf_token %}
+                                {% if key.is_active %}
+                                <button type="submit" class="mcp-btn mcp-btn-danger mcp-btn-sm">
+                                    <i class="fas fa-ban" aria-hidden="true"></i>
+                                    <span>لغو</span>
+                                </button>
+                                {% else %}
+                                <button type="submit" class="mcp-btn mcp-btn-success mcp-btn-sm">
+                                    <i class="fas fa-check" aria-hidden="true"></i>
+                                    <span>فعال‌سازی</span>
+                                </button>
+                                {% endif %}
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="mcp-empty">هنوز هیچ کلید API ثبت نشده است.</div>
+        {% endif %}
+    </section>
+
+    <section class="mcp-card">
+        <div class="mcp-card-header">
+            <h2 class="mcp-card-title">
+                <i class="fas fa-user-lock" aria-hidden="true"></i>
+                <span>نشست‌های فعال OAuth 2.1</span>
+            </h2>
+        </div>
+        {% if oauth_tokens %}
+        <div class="mcp-table-wrap">
+            <table class="mcp-table">
+                <thead>
+                    <tr>
+                        <th>کلاینت</th>
+                        {% if is_global %}<th>کاربر</th>{% endif %}
+                        <th>سطح دسترسی</th>
+                        <th>تاریخ ایجاد</th>
+                        <th>انقضای توکن دسترسی</th>
+                        <th>عملیات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for tok in oauth_tokens %}
+                    <tr>
+                        <td><strong>{{ tok.client.client_name }}</strong></td>
+                        {% if is_global %}
+                        <td>{{ tok.user.get_full_name|default:tok.user.username }}</td>
+                        {% endif %}
+                        <td>
+                            {% if tok.scope == 'read_write' %}
+                            <span class="mcp-pill mcp-pill-warn">خواندن و نوشتن</span>
+                            {% else %}
+                            <span class="mcp-pill mcp-pill-neutral">فقط خواندنی</span>
+                            {% endif %}
+                        </td>
+                        <td><span class="mcp-mono">{{ tok.created_at|date:"Y-m-d H:i" }}</span></td>
+                        <td><span class="mcp-mono">{{ tok.access_expires_at|date:"Y-m-d H:i" }}</span></td>
+                        <td>
+                            <form method="post" action="{% url 'mcp_bridge:mcp_dashboard_oauth_revoke' tok.id %}" style="margin:0;">
+                                {% csrf_token %}
+                                <button type="submit" class="mcp-btn mcp-btn-danger mcp-btn-sm">
+                                    <i class="fas fa-unlink" aria-hidden="true"></i>
+                                    <span>لغو نشست</span>
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="mcp-empty">نشست فعال OAuth 2.1 یافت نشد.</div>
+        {% endif %}
+    </section>
+
+    <section class="mcp-card">
+        <div class="mcp-card-header">
+            <h2 class="mcp-card-title">
+                <i class="fas fa-history" aria-hidden="true"></i>
+                <span>۱۰ گزارش اخیر حسابرسی MCP</span>
+            </h2>
+        </div>
+        {% if recent_logs %}
+        <div class="mcp-table-wrap">
+            <table class="mcp-table">
+                <thead>
+                    <tr>
+                        <th>زمان</th>
+                        <th>ابزار</th>
+                        <th>کاربر</th>
+                        <th>کافه</th>
+                        <th>وضعیت</th>
+                        <th>مدت (ms)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in recent_logs %}
+                    <tr>
+                        <td><span class="mcp-mono">{{ log.created_at|date:"Y-m-d H:i:s" }}</span></td>
+                        <td><span class="mcp-mono">{{ log.tool_name }}</span></td>
+                        <td>{% if log.acting_user %}{{ log.acting_user.get_full_name|default:log.acting_user.username }}{% else %}—{% endif %}</td>
+                        <td>{% if log.cafe %}{{ log.cafe.name }}{% else %}سراسری{% endif %}</td>
+                        <td>
+                            {% if log.status == 'ok' or log.status == 'applied' %}
+                            <span class="mcp-pill mcp-pill-ok">{{ log.get_status_display }}</span>
+                            {% elif log.status == 'rejected' %}
+                            <span class="mcp-pill mcp-pill-warn">{{ log.get_status_display }}</span>
+                            {% else %}
+                            <span class="mcp-pill mcp-pill-off">{{ log.get_status_display }}</span>
+                            {% endif %}
+                        </td>
+                        <td><span class="mcp-mono">{{ log.duration_ms }}</span></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="mcp-empty">هنوز هیچ گزارش حسابرسی ثبت نشده است.</div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    document.querySelectorAll('[data-copy-target]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var targetId = btn.getAttribute('data-copy-target');
+            var el = document.getElementById(targetId);
+            if (!el) return;
+            var text = (el.textContent || '').trim();
+            if (!text) return;
+            var label = btn.querySelector('span');
+            var original = label ? label.textContent : '';
+            function showCopied() {
+                if (label) {
+                    label.textContent = 'کپی شد!';
+                    setTimeout(function () { label.textContent = original; }, 1800);
+                }
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(showCopied);
+            } else {
+                var ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                try { document.execCommand('copy'); showCopied(); } finally { document.body.removeChild(ta); }
+            }
+        });
+    });
+})();
+</script>
+{% endblock %}
