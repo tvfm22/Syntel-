@@ -409,6 +409,64 @@ class TestProposeVoucherFix:
         assert StockTransaction.objects.count() == tx_count_before
         assert McpPendingChange.objects.get(pk=proposal_id).status == 'pending_approval'
 
+    def test_edit_finalized_rejects_missing_or_incompatible_unit_at_proposal_time(
+        self, client, ceo_write_token, ceo_user, cafes
+    ):
+        c1, _ = cafes
+        wh = Warehouse.objects.create(name='Main WH', code='WH1', cafe=c1)
+        kg = Unit.objects.create(name='کیلوگرم', symbol='kg', cafe=c1)
+        piece = Unit.objects.create(name='عدد', symbol='pcs', cafe=c1)
+        prod_kg = Product.objects.create(name='Coffee Beans', unit=kg, cafe=c1)
+        prod_no_unit = Product.objects.create(name='Unassigned Item', unit=None, cafe=c1)
+
+        voucher = _create_finalized_receipt(c1, ceo_user, wh, prod_kg, kg, Decimal('10'))
+
+        # 1. Missing unit (neither line.unit_id nor prod.unit)
+        res_missing = _call_tool(
+            client,
+            ceo_write_token,
+            'propose_voucher_fix',
+            {
+                'cafe_code': 'alpha',
+                'voucher_id': voucher.id,
+                'action': 'edit_finalized',
+                'reason': 'Switch to product without unit',
+                'edits': {
+                    'lines': [
+                        {
+                            'product_id': prod_no_unit.id,
+                            'quantity': '5',
+                        }
+                    ],
+                },
+            },
+        )
+        assert res_missing['isError'] is True
+
+        # 2. Incompatible unit (kg product with عدد line unit)
+        res_incompat = _call_tool(
+            client,
+            ceo_write_token,
+            'propose_voucher_fix',
+            {
+                'cafe_code': 'alpha',
+                'voucher_id': voucher.id,
+                'action': 'edit_finalized',
+                'reason': 'Use incompatible unit on kg product',
+                'edits': {
+                    'lines': [
+                        {
+                            'product_id': prod_kg.id,
+                            'unit_id': piece.id,
+                            'quantity': '5',
+                        }
+                    ],
+                },
+            },
+        )
+        assert res_incompat['isError'] is True
+        assert McpPendingChange.objects.count() == 0
+
 
 class TestProposeProductChanges:
     def test_create_update_deactivate_unit_rescale_and_cogs_sync(

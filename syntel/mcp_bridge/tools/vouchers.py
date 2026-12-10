@@ -744,7 +744,16 @@ def _propose_voucher_fix_handler(
                 else:
                     unit = prod.unit
 
-                if unit is not None and prod.unit is not None and not units_are_compatible(unit, prod.unit):
+                if action == 'edit_finalized':
+                    if unit is None:
+                        raise ValueError(
+                            f'edits.lines[{idx}] for product "{prod.name}" requires a unit for edit_finalized.'
+                        )
+                    if prod.unit is not None and not units_are_compatible(unit, prod.unit):
+                        raise ValueError(
+                            f'Unit "{unit.name}" is incompatible with product "{prod.name}" unit "{prod.unit.name}".'
+                        )
+                elif unit is not None and prod.unit is not None and not units_are_compatible(unit, prod.unit):
                     warnings.append(
                         f'واحد انتخابی «{unit.name}» برای محصول «{prod.name}» با واحد اصلی محصول «{prod.unit.name}» هم‌خانواده نیست.'
                     )
@@ -789,9 +798,19 @@ def _propose_voucher_fix_handler(
                 prod = _resolve_item_product(item)
                 if prod is None:
                     raise ValueError(f'Existing voucher item #{item.id} has no product.')
+                unit = item.unit or prod.unit
+                if action == 'edit_finalized':
+                    if unit is None:
+                        raise ValueError(
+                            f'Existing voucher item #{item.id} for product "{prod.name}" has no unit for edit_finalized.'
+                        )
+                    if prod.unit is not None and not units_are_compatible(unit, prod.unit):
+                        raise ValueError(
+                            f'Unit "{unit.name}" on existing item #{item.id} is incompatible with product "{prod.name}" unit "{prod.unit.name}".'
+                        )
                 normalized_lines.append({
                     'product_id': prod.id,
-                    'unit_id': item.unit_id,
+                    'unit_id': unit.id if unit is not None else None,
                     'base_quantity': str(item.base_quantity),
                     'unit_price': str(item.unit_price),
                     'description': item.description,
@@ -799,7 +818,7 @@ def _propose_voucher_fix_handler(
                 after_items_preview.append({
                     'product_id': prod.id,
                     'product_name': prod.name,
-                    'unit': item.unit.name if item.unit is not None else None,
+                    'unit': unit.name if unit is not None else None,
                     'base_quantity': str(item.base_quantity),
                     'unit_price': str(item.unit_price),
                     'description': item.description,
