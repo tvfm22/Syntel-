@@ -1,0 +1,522 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    {% include 'includes/pwa_head.html' %}
+    <title>بررسی پیشنهاد تغییر MCP - Kuker</title>
+
+    <link href="{% static 'fonts/vazir-font.css' %}" rel="stylesheet" type="text/css" />
+    <link rel="stylesheet" href="{% static 'vendor/fontawesome/css/all.min.css' %}">
+    <script src="{% static 'js/theme.js' %}?v=20261208a" defer></script>
+
+    <style>
+        :root {
+            --primary: #8B5CF6;
+            --primary-dark: #7C3AED;
+            --primary-soft: rgba(139, 92, 246, 0.12);
+            --bg-page: #F4F6FB;
+            --bg-card: #FFFFFF;
+            --bg-subtle: #F8FAFC;
+            --bg-input: #F8FAFC;
+            --text-primary: #0F172A;
+            --text-secondary: #64748B;
+            --border-default: #E2E8F0;
+            --success: #10B981;
+            --success-dark: #059669;
+            --success-soft: rgba(16, 185, 129, 0.14);
+            --warning: #F59E0B;
+            --warning-soft: rgba(245, 158, 11, 0.14);
+            --danger: #EF4444;
+            --danger-dark: #DC2626;
+            --danger-soft: rgba(239, 68, 68, 0.12);
+            --info-soft: rgba(59, 130, 246, 0.12);
+        }
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Vazir', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-page);
+            min-height: 100dvh;
+            padding: max(24px, env(safe-area-inset-top, 0px)) 16px 40px;
+            color: var(--text-primary);
+        }
+        .page-container {
+            width: 100%;
+            max-width: 960px;
+            margin: 0 auto;
+        }
+        .top-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            text-decoration: none;
+            color: var(--text-primary);
+            font-weight: 700;
+            font-size: 13.5px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-default);
+            padding: 8px 14px;
+            border-radius: 12px;
+        }
+        .back-link:hover {
+            border-color: var(--primary);
+        }
+        .banner {
+            border-radius: 14px;
+            padding: 12px 16px;
+            margin-bottom: 16px;
+            font-size: 13.5px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border: 1px solid var(--border-default);
+        }
+        .banner-warning {
+            background: var(--warning-soft);
+            border-color: rgba(245, 158, 11, 0.35);
+        }
+        .banner-success {
+            background: var(--success-soft);
+            border-color: rgba(16, 185, 129, 0.35);
+        }
+        .banner-error {
+            background: var(--danger-soft);
+            border-color: rgba(239, 68, 68, 0.35);
+        }
+        .banner-info {
+            background: var(--info-soft);
+            border-color: rgba(59, 130, 246, 0.35);
+        }
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-default);
+            border-radius: 18px;
+            padding: 22px;
+            margin-bottom: 18px;
+            box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
+        }
+        .card-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 16px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid var(--border-default);
+        }
+        .card-header h1 {
+            font-size: 19px;
+            font-weight: 800;
+            color: var(--text-primary);
+            margin-bottom: 6px;
+        }
+        .proposal-id {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12px;
+            color: var(--text-secondary);
+            direction: ltr;
+            display: inline-block;
+        }
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 12px;
+            border-radius: 9px;
+            font-size: 12.5px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .badge-pending_approval {
+            background: var(--warning-soft);
+            color: #B45309;
+        }
+        .badge-applied {
+            background: var(--success-soft);
+            color: #047857;
+        }
+        .badge-rejected {
+            background: var(--danger-soft);
+            color: #B91C1C;
+        }
+        .badge-expired,
+        .badge-failed {
+            background: var(--bg-subtle);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-default);
+        }
+        .meta-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .meta-item {
+            background: var(--bg-subtle);
+            border: 1px solid var(--border-default);
+            border-radius: 12px;
+            padding: 10px 14px;
+        }
+        .meta-label {
+            font-size: 11.5px;
+            color: var(--text-secondary);
+            margin-bottom: 4px;
+        }
+        .meta-value {
+            font-size: 13.5px;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+        .reason-box {
+            background: var(--bg-subtle);
+            border: 1px solid var(--border-default);
+            border-radius: 12px;
+            padding: 12px 16px;
+            font-size: 13.5px;
+            line-height: 1.7;
+        }
+        .section-title {
+            font-size: 15px;
+            font-weight: 800;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .warning-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .warning-list li {
+            background: var(--warning-soft);
+            border: 1px solid rgba(245, 158, 11, 0.35);
+            border-radius: 10px;
+            padding: 10px 14px;
+            font-size: 13px;
+        }
+        .diff-table-wrap {
+            width: 100%;
+            overflow-x: auto;
+        }
+        table.diff-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        table.diff-table th {
+            text-align: right;
+            background: var(--bg-subtle);
+            color: var(--text-secondary);
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--border-default);
+            white-space: nowrap;
+        }
+        table.diff-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--border-default);
+            vertical-align: top;
+        }
+        .diff-before {
+            background: var(--danger-soft);
+            color: var(--text-primary);
+            border-radius: 6px;
+            padding: 3px 8px;
+            display: inline-block;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12.5px;
+        }
+        .diff-after {
+            background: var(--success-soft);
+            color: var(--text-primary);
+            border-radius: 6px;
+            padding: 3px 8px;
+            display: inline-block;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12.5px;
+        }
+        .op-tag {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 6px;
+            background: var(--primary-soft);
+            color: var(--primary-dark);
+            font-size: 11.5px;
+            font-weight: 700;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            direction: ltr;
+        }
+        .code-block {
+            background: var(--bg-subtle);
+            border: 1px solid var(--border-default);
+            border-radius: 12px;
+            padding: 12px 14px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12.5px;
+            direction: ltr;
+            text-align: left;
+            overflow-x: auto;
+            white-space: pre-wrap;
+        }
+        .decision-form {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .form-input {
+            width: 100%;
+            min-height: 44px;
+            border-radius: 12px;
+            border: 1px solid var(--border-default);
+            background: var(--bg-input);
+            color: var(--text-primary);
+            font-family: 'Vazir', sans-serif;
+            font-size: 13.5px;
+            padding: 10px 14px;
+        }
+        .actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        .btn {
+            min-height: 46px;
+            border-radius: 12px;
+            border: 1px solid transparent;
+            font-family: 'Vazir', sans-serif;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .btn-approve {
+            background: var(--success);
+            color: #FFFFFF;
+        }
+        .btn-approve:hover {
+            background: var(--success-dark);
+        }
+        .btn-reject {
+            background: var(--bg-card);
+            color: var(--danger);
+            border-color: var(--danger);
+        }
+        .btn-reject:hover {
+            background: var(--danger);
+            color: #FFFFFF;
+        }
+    </style>
+    <link rel="stylesheet" href="{% static 'css/dark_mode.css' %}?v=20261208a">
+</head>
+<body>
+    <button type="button" class="standalone-theme-toggle" data-theme-toggle aria-pressed="false" aria-label="حالت تاریک" title="حالت تاریک">
+        <i class="fas fa-moon" data-theme-icon aria-hidden="true"></i>
+        <span data-theme-label>حالت تاریک</span>
+    </button>
+
+    <main class="page-container">
+        <div class="top-bar">
+            <a href="{% url 'mcp_bridge:mcp_approval_list' %}" class="back-link">
+                <i class="fas fa-arrow-right" aria-hidden="true"></i>
+                <span>بازگشت به فهرست پیشنهادها</span>
+            </a>
+            <span class="proposal-id">{{ pending.id }}</span>
+        </div>
+
+        {% if mcp_settings.read_only_mode %}
+        <div class="banner banner-warning" role="status">
+            <i class="fas fa-lock" aria-hidden="true"></i>
+            <span><strong>حالت فقط خواندنی سراسری فعال است:</strong> اجرای تغییرات تا زمان غیرفعال‌سازی این حالت ممکن نیست.</span>
+        </div>
+        {% endif %}
+
+        {% if messages %}
+            {% for message in messages %}
+            <div class="banner banner-{{ message.tags|default:'info' }}" role="alert">
+                <span>{{ message }}</span>
+            </div>
+            {% endfor %}
+        {% endif %}
+
+        <section class="card">
+            <div class="card-header">
+                <div>
+                    <h1>{{ pending.human_summary }}</h1>
+                    <span class="proposal-id">{{ pending.proposal_type }}</span>
+                </div>
+                <div>
+                    <span class="badge badge-{{ pending.status }}">{{ pending.get_status_display }}</span>
+                    {% if is_expired and pending.status == 'pending_approval' %}
+                    <span class="badge badge-expired">مهلت منقضی شده</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="meta-grid">
+                <div class="meta-item">
+                    <div class="meta-label">کافه</div>
+                    <div class="meta-value">{% if pending.cafe %}{{ pending.cafe.name }}{% else %}سراسری{% endif %}</div>
+                </div>
+                <div class="meta-item">
+                    <div class="meta-label">پیشنهاددهنده</div>
+                    <div class="meta-value">{{ pending.proposed_by.get_full_name|default:pending.proposed_by.username }}</div>
+                </div>
+                <div class="meta-item">
+                    <div class="meta-label">تعداد رکورد</div>
+                    <div class="meta-value">{{ pending.record_count }}</div>
+                </div>
+                <div class="meta-item">
+                    <div class="meta-label">مهلت تأیید</div>
+                    <div class="meta-value" dir="ltr">{{ pending.expires_at|date:"Y-m-d H:i" }}</div>
+                </div>
+                {% if pending.approved_by %}
+                <div class="meta-item">
+                    <div class="meta-label">تصمیم‌گیرنده</div>
+                    <div class="meta-value">{{ pending.approved_by.get_full_name|default:pending.approved_by.username }}</div>
+                </div>
+                {% endif %}
+            </div>
+
+            {% if pending.reason %}
+            <div class="reason-box">
+                <strong>دلیل پیشنهاد:</strong> {{ pending.reason }}
+            </div>
+            {% endif %}
+        </section>
+
+        {% if pending.warnings_json %}
+        <section class="card">
+            <h2 class="section-title">
+                <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                <span>هشدارها</span>
+            </h2>
+            <ul class="warning-list">
+                {% for warning in pending.warnings_json %}
+                <li>{{ warning }}</li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% endif %}
+
+        <section class="card">
+            <h2 class="section-title">
+                <i class="fas fa-code-compare" aria-hidden="true"></i>
+                <span>پیش‌نمایش تغییرات (قبل / بعد)</span>
+            </h2>
+            {% if diff_rows %}
+            <div class="diff-table-wrap">
+                <table class="diff-table">
+                    <thead>
+                        <tr>
+                            <th>عملیات</th>
+                            <th>هدف</th>
+                            <th>فیلد</th>
+                            <th>مقدار قبلی</th>
+                            <th>مقدار جدید</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in diff_rows %}
+                            {% if row.field_changes %}
+                                {% for fc in row.field_changes %}
+                                <tr>
+                                    <td><span class="op-tag">{{ row.op }}</span></td>
+                                    <td>{{ row.target }}</td>
+                                    <td dir="ltr">{{ fc.field }}</td>
+                                    <td><span class="diff-before">{{ fc.before }}</span></td>
+                                    <td><span class="diff-after">{{ fc.after }}</span></td>
+                                </tr>
+                                {% endfor %}
+                            {% else %}
+                                <tr>
+                                    <td><span class="op-tag">{{ row.op }}</span></td>
+                                    <td>{{ row.target }}</td>
+                                    <td>—</td>
+                                    <td><span class="diff-before">{{ row.before_text }}</span></td>
+                                    <td><span class="diff-after">{{ row.after_text }}</span></td>
+                                </tr>
+                            {% endif %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p style="font-size: 13px; color: var(--text-secondary);">جزئیات تغییری برای نمایش ثبت نشده است.</p>
+            {% endif %}
+        </section>
+
+        {% if pending.status == 'applied' %}
+        <section class="card">
+            <h2 class="section-title">
+                <i class="fas fa-circle-check" aria-hidden="true"></i>
+                <span>نتیجه اجرا</span>
+            </h2>
+            {% if pending.backup_path %}
+            <p style="font-size: 13px; margin-bottom: 10px;">
+                <strong>پشتیبان پیش از تغییر:</strong>
+                <span class="proposal-id">{{ pending.backup_path }}</span>
+            </p>
+            {% endif %}
+            {% if execution_result_pretty %}
+            <pre class="code-block">{{ execution_result_pretty }}</pre>
+            {% endif %}
+        </section>
+        {% endif %}
+
+        {% if pending.status == 'rejected' and pending.rejection_reason %}
+        <section class="card">
+            <h2 class="section-title">
+                <i class="fas fa-ban" aria-hidden="true"></i>
+                <span>دلیل رد پیشنهاد</span>
+            </h2>
+            <p style="font-size: 13.5px;">{{ pending.rejection_reason }}</p>
+        </section>
+        {% endif %}
+
+        {% if can_decide %}
+        <section class="card">
+            <h2 class="section-title">
+                <i class="fas fa-gavel" aria-hidden="true"></i>
+                <span>تصمیم‌گیری انسانی</span>
+            </h2>
+            <form method="post" action="{% url 'mcp_bridge:mcp_approval_decide' pending.id %}" class="decision-form">
+                {% csrf_token %}
+                <div>
+                    <label for="rejection_reason" style="display:block; font-size: 13px; margin-bottom: 6px; color: var(--text-secondary);">
+                        دلیل رد (اختیاری — فقط در صورت رد پیشنهاد):
+                    </label>
+                    <input type="text" id="rejection_reason" name="rejection_reason" class="form-input" placeholder="مثلاً: نیاز به بررسی بیشتر دارد">
+                </div>
+                <div class="actions">
+                    <button type="submit" name="decision" value="approve" class="btn btn-approve">
+                        <i class="fas fa-check" aria-hidden="true"></i>
+                        <span>تایید و اجرا</span>
+                    </button>
+                    <button type="submit" name="decision" value="reject" class="btn btn-reject">
+                        <i class="fas fa-xmark" aria-hidden="true"></i>
+                        <span>رد پیشنهاد</span>
+                    </button>
+                </div>
+            </form>
+        </section>
+        {% endif %}
+    </main>
+</body>
+</html>

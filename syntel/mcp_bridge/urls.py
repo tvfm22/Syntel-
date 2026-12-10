@@ -11,4 +11,7 @@ urlpatterns = [
     path('oauth/authorize', views.oauth_authorize, name='oauth_authorize'),
     path('oauth/token', views.oauth_token, name='oauth_token'),
     path('oauth/revoke', views.oauth_revoke, name='oauth_revoke'),
+    path('approvals/', views.approval_list_view, name='mcp_approval_list'),
+    path('approvals/<uuid:proposal_id>/', views.approval_detail_view, name='mcp_approval_detail'),
+    path('approvals/<uuid:proposal_id>/decide/', views.approval_decide_view, name='mcp_approval_decide'),
 ]

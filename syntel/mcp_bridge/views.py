@@ -3,12 +3,16 @@ from __future__ import annotations
 
 import json
 from functools import wraps
+from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from uuid import UUID
 
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect, JsonResponse
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
@@ -18,7 +22,7 @@ from mcp_bridge.auth import (
     build_public_base_url,
     get_client_ip,
 )
-from mcp_bridge.models import McpOAuthClient
+from mcp_bridge.models import McpOAuthClient, McpPendingChange, McpSettings
 from mcp_bridge.oauth import (
     OAuthError,
     build_authorization_server_metadata,
@@ -31,11 +35,16 @@ from mcp_bridge.oauth import (
     rotate_refresh_token,
     validate_redirect_uri,
 )
-from mcp_bridge.policy import is_senior_mcp_user, resolve_allowed_cafes
+from mcp_bridge.policy import is_senior_mcp_user, resolve_allowed_cafes, scope_queryset_to_cafes
 from mcp_bridge.protocol import (
     DEFAULT_PROTOCOL_VERSION,
     SUPPORTED_PROTOCOL_VERSIONS,
     handle_jsonrpc_message,
+)
+from mcp_bridge.safety import (
+    ProposalConflictError,
+    execute_pending_change,
+    reject_pending_change,
 )
 from purchases.models import Cafe, User
 
@@ -411,3 +420,225 @@ def mcp_endpoint(request: HttpRequest) -> HttpResponse:
     )
     response['MCP-Protocol-Version'] = protocol_version
     return response
+
+
+def _check_approval_cafe_access(user: User, pending: McpPendingChange) -> HttpResponse | None:
+    """Return a 403 HttpResponse if user cannot access pending's cafe scope, else None."""
+    is_global, allowed_cafe_ids = resolve_allowed_cafes(user, None)
+    if pending.cafe_id is None:
+        if not is_global:
+            return HttpResponse('دسترسی به این پیشنهاد سراسری مجاز نیست.', status=403)
+        return None
+    if not is_global and pending.cafe_id not in allowed_cafe_ids:
+        return HttpResponse('شما دسترسی مجاز به کافه این پیشنهاد را ندارید.', status=403)
+    return None
+
+
+def _format_diff_value(value: Any) -> str:
+    if value is None:
+        return '—'
+    if isinstance(value, bool):
+        return 'بله' if value else 'خیر'
+    if isinstance(value, (dict, list)):
+        return json.dumps(value, ensure_ascii=False)
+    return str(value)
+
+
+def _build_diff_rows(diff_json: Any) -> list[dict[str, Any]]:
+    """Normalize heterogeneous proposal diff entries into safe display rows."""
+    if not isinstance(diff_json, list):
+        return []
+
+    rows: list[dict[str, Any]] = []
+    for idx, entry in enumerate(diff_json, start=1):
+        if not isinstance(entry, dict):
+            rows.append(
+                {
+                    'index': idx,
+                    'op': 'change',
+                    'target': f'مورد {idx}',
+                    'field_changes': [],
+                    'before_text': '—',
+                    'after_text': _format_diff_value(entry),
+                }
+            )
+            continue
+
+        op = str(entry.get('op') or entry.get('action') or 'change')
+        target_parts: list[str] = []
+        for key in ('model', 'entity', 'name', 'title', 'voucher_number', 'target'):
+            val = entry.get(key)
+            if val not in (None, ''):
+                target_parts.append(str(val))
+        if entry.get('id') is not None:
+            target_parts.append(f"#{entry['id']}")
+        target = ' — '.join(target_parts) if target_parts else f'مورد {idx}'
+
+        before = entry.get('before')
+        after = entry.get('after')
+        field_changes: list[dict[str, Any]] = []
+
+        if isinstance(before, dict) or isinstance(after, dict):
+            before_dict = before if isinstance(before, dict) else {}
+            after_dict = after if isinstance(after, dict) else {}
+            all_keys = list(dict.fromkeys([*before_dict.keys(), *after_dict.keys()]))
+            changed_keys = [k for k in all_keys if before_dict.get(k) != after_dict.get(k)]
+            display_keys = changed_keys if (before_dict and after_dict and changed_keys) else all_keys
+            for key in display_keys:
+                field_changes.append(
+                    {
+                        'field': str(key),
+                        'before': _format_diff_value(before_dict.get(key)) if key in before_dict else '—',
+                        'after': _format_diff_value(after_dict.get(key)) if key in after_dict else '—',
+                        'changed': before_dict.get(key) != after_dict.get(key),
+                    }
+                )
+            rows.append(
+                {
+                    'index': idx,
+                    'op': op,
+                    'target': target,
+                    'field_changes': field_changes,
+                    'before_text': '',
+                    'after_text': '',
+                }
+            )
+        else:
+            extra_after = after
+            if extra_after is None and before is None:
+                fallback = {
+                    k: v
+                    for k, v in entry.items()
+                    if k not in ('op', 'action', 'id', 'name', 'model', 'entity', 'title', 'target')
+                }
+                extra_after = fallback if fallback else None
+            rows.append(
+                {
+                    'index': idx,
+                    'op': op,
+                    'target': target,
+                    'field_changes': [],
+                    'before_text': _format_diff_value(before),
+                    'after_text': _format_diff_value(extra_after),
+                }
+            )
+
+    return rows
+
+
+@login_required(login_url='/login/')
+@require_GET
+def approval_list_view(request: HttpRequest) -> HttpResponse:
+    """List pending and historical MCP change proposals scoped to the user's allowed cafes."""
+    user = request.user
+    if not isinstance(user, User) or not is_senior_mcp_user(user):
+        return HttpResponse('دسترسی تایید تغییرات MCP فقط برای کاربران ارشد مجاز است.', status=403)
+
+    is_global, allowed_cafe_ids = resolve_allowed_cafes(user, None)
+    qs = (
+        McpPendingChange.objects.select_related('cafe', 'proposed_by', 'approved_by')
+        .order_by('-created_at')
+    )
+    qs = scope_queryset_to_cafes(qs, is_global, allowed_cafe_ids)
+
+    valid_statuses = {choice[0] for choice in McpPendingChange.STATUS_CHOICES}
+    status_filter = (request.GET.get('status') or '').strip()
+    if status_filter in valid_statuses:
+        qs = qs.filter(status=status_filter)
+    else:
+        status_filter = ''
+
+    mcp_settings = McpSettings.get_solo()
+    return render(
+        request,
+        'mcp_bridge/approval_list.html',
+        {
+            'proposals': list(qs[:100]),
+            'status_filter': status_filter,
+            'status_choices': McpPendingChange.STATUS_CHOICES,
+            'mcp_settings': mcp_settings,
+            'now': timezone.now(),
+        },
+    )
+
+
+@login_required(login_url='/login/')
+@require_GET
+def approval_detail_view(request: HttpRequest, proposal_id: UUID) -> HttpResponse:
+    """Inspect a single MCP change proposal diff and present the approve/reject form."""
+    user = request.user
+    if not isinstance(user, User) or not is_senior_mcp_user(user):
+        return HttpResponse('دسترسی تایید تغییرات MCP فقط برای کاربران ارشد مجاز است.', status=403)
+
+    pending = get_object_or_404(
+        McpPendingChange.objects.select_related('cafe', 'proposed_by', 'approved_by', 'api_key'),
+        pk=proposal_id,
+    )
+    denied = _check_approval_cafe_access(user, pending)
+    if denied is not None:
+        return denied
+
+    now = timezone.now()
+    is_expired = pending.expires_at <= now
+    can_decide = pending.status == 'pending_approval' and not is_expired
+    mcp_settings = McpSettings.get_solo()
+    execution_result_pretty = (
+        json.dumps(pending.execution_result_json, ensure_ascii=False, indent=2)
+        if pending.execution_result_json
+        else ''
+    )
+
+    return render(
+        request,
+        'mcp_bridge/approval_detail.html',
+        {
+            'pending': pending,
+            'diff_rows': _build_diff_rows(pending.diff_json),
+            'is_expired': is_expired,
+            'can_decide': can_decide,
+            'mcp_settings': mcp_settings,
+            'execution_result_pretty': execution_result_pretty,
+        },
+    )
+
+
+@login_required(login_url='/login/')
+@require_POST
+def approval_decide_view(request: HttpRequest, proposal_id: UUID) -> HttpResponse:
+    """Handle out-of-band human approve/reject POST with CSRF and conflict protection."""
+    user = request.user
+    if not isinstance(user, User) or not is_senior_mcp_user(user):
+        return HttpResponse('دسترسی تایید تغییرات MCP فقط برای کاربران ارشد مجاز است.', status=403)
+
+    pending = get_object_or_404(
+        McpPendingChange.objects.select_related('cafe'),
+        pk=proposal_id,
+    )
+    denied = _check_approval_cafe_access(user, pending)
+    if denied is not None:
+        return denied
+
+    decision = (request.POST.get('decision') or '').strip()
+    ip_address = get_client_ip(request)
+
+    try:
+        if decision == 'approve':
+            execute_pending_change(proposal_id, user, ip_address=ip_address)
+            messages.success(request, 'تغییرات با موفقیت اعمال شد.')
+        elif decision == 'reject':
+            rejection_reason = (request.POST.get('rejection_reason') or '').strip()
+            reject_pending_change(
+                proposal_id,
+                user,
+                rejection_reason=rejection_reason,
+                ip_address=ip_address,
+            )
+            messages.info(request, 'پیشنهاد رد شد.')
+        else:
+            messages.error(request, 'عملیات درخواستی نامعتبر است.')
+    except ProposalConflictError as exc:
+        messages.error(request, str(exc))
+    except PermissionError as exc:
+        return HttpResponse(str(exc), status=403)
+
+    return redirect('mcp_bridge:mcp_approval_detail', proposal_id=proposal_id)
