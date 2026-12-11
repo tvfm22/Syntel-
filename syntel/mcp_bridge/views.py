@@ -1,11 +1,13 @@
 """HTTP views for MCP Bridge OAuth 2.1 discovery, registration, consent, and tokens."""
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 from datetime import timedelta
 from functools import wraps
 from typing import Any
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, unquote_plus, urlencode, urlsplit, urlunsplit
 from uuid import UUID
 
 from django.conf import settings
@@ -309,6 +311,24 @@ def oauth_authorize(request: HttpRequest) -> HttpResponse:
     return HttpResponseRedirect(_build_redirect_url(redirect_uri, approve_params))
 
 
+def _extract_oauth_client_id(request: HttpRequest, data: dict[str, str]) -> str:
+    """Extract client_id from form/JSON body or HTTP Basic Authorization header (RFC 6749 §2.3.1)."""
+    client_id = (data.get('client_id') or '').strip()
+    if client_id:
+        return client_id
+    auth_header = (request.headers.get('Authorization') or '').strip()
+    if auth_header.lower().startswith('basic '):
+        encoded = auth_header[6:].strip()
+        try:
+            decoded = base64.b64decode(encoded).decode('utf-8')
+        except (binascii.Error, UnicodeDecodeError):
+            return ''
+        if ':' in decoded:
+            raw_id = decoded.split(':', 1)[0]
+            return unquote_plus(raw_id).strip()
+    return ''
+
+
 @csrf_exempt
 @_oauth_gate
 @require_POST
@@ -320,7 +340,7 @@ def oauth_token(request: HttpRequest) -> JsonResponse:
         return _oauth_error_json(exc, no_store=True)
 
     grant_type = (data.get('grant_type') or '').strip()
-    client_id = (data.get('client_id') or '').strip()
+    client_id = _extract_oauth_client_id(request, data)
 
     try:
         if grant_type == 'authorization_code':
