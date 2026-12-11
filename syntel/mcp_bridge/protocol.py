@@ -21,7 +21,7 @@ from mcp_bridge.sql_guard import SqlGuardError
 
 logger = logging.getLogger(__name__)
 
-SUPPORTED_PROTOCOL_VERSIONS = ('2025-06-18', '2025-03-26', '2024-11-05')
+SUPPORTED_PROTOCOL_VERSIONS = ('2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05')
 DEFAULT_PROTOCOL_VERSION = '2025-06-18'
 SERVER_INFO = {'name': 'syntel-mcp', 'version': '1.0.0'}
 SERVER_INSTRUCTIONS = (

@@ -3,7 +3,11 @@ from __future__ import annotations
 
 import base64
 import binascii
+import gzip
+import io
 import json
+import logging
+import zlib
 from datetime import timedelta
 from functools import wraps
 from typing import Any
@@ -394,6 +398,29 @@ def _mcp_auth_error_response(request: HttpRequest, exc: McpAuthError) -> JsonRes
     return response
 
 
+logger = logging.getLogger('mcp_bridge')
+_MAX_MCP_DECOMPRESSED_BYTES = 10 * 1024 * 1024
+
+
+def _decode_mcp_request_body(request: HttpRequest) -> bytes:
+    """Return raw UTF-8 JSON bytes, decompressing gzip/deflate Content-Encoding safely."""
+    raw = request.body
+    encoding = (request.headers.get('Content-Encoding') or '').strip().lower()
+    if encoding in ('gzip', 'x-gzip'):
+        with gzip.GzipFile(fileobj=io.BytesIO(raw)) as gz:
+            decompressed = gz.read(_MAX_MCP_DECOMPRESSED_BYTES + 1)
+        if len(decompressed) > _MAX_MCP_DECOMPRESSED_BYTES:
+            raise ValueError('Decompressed MCP payload exceeds 10MB limit.')
+        return decompressed
+    if encoding == 'deflate':
+        decomp = zlib.decompressobj()
+        decompressed = decomp.decompress(raw, _MAX_MCP_DECOMPRESSED_BYTES + 1)
+        if len(decompressed) > _MAX_MCP_DECOMPRESSED_BYTES:
+            raise ValueError('Decompressed MCP payload exceeds 10MB limit.')
+        return decompressed
+    return raw
+
+
 @csrf_exempt
 def mcp_endpoint(request: HttpRequest) -> HttpResponse:
     """Stateless Streamable HTTP MCP JSON-RPC endpoint (POST only, no SSE)."""
@@ -408,8 +435,16 @@ def mcp_endpoint(request: HttpRequest) -> HttpResponse:
         return response
 
     try:
-        payload = json.loads(request.body.decode('utf-8'))
-    except (UnicodeDecodeError, json.JSONDecodeError):
+        raw_body = _decode_mcp_request_body(request)
+        payload = json.loads(raw_body.decode('utf-8'))
+    except (OSError, zlib.error, ValueError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        logger.warning(
+            'MCP JSON-RPC parse error: type=%s content_type=%r content_encoding=%r raw_len=%d',
+            type(exc).__name__,
+            request.content_type,
+            request.headers.get('Content-Encoding', ''),
+            len(request.body or b''),
+        )
         return JsonResponse(
             {
                 'jsonrpc': '2.0',
