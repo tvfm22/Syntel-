@@ -451,7 +451,7 @@ MCP_RATE_LIMIT_READ_PER_MIN = int(os.environ.get('MCP_RATE_LIMIT_READ_PER_MIN', 
 MCP_RATE_LIMIT_WRITE_PER_MIN = int(os.environ.get('MCP_RATE_LIMIT_WRITE_PER_MIN', 15))
 _raw_mcp_redirect_hosts = os.environ.get(
     'MCP_OAUTH_ALLOWED_REDIRECT_HOSTS',
-    'claude.ai,claude.com,localhost,127.0.0.1',
+    'claude.ai,claude.com,oauth-redirect.googleusercontent.com,chatgpt.com,localhost,127.0.0.1',
 )
 MCP_OAUTH_ALLOWED_REDIRECT_HOSTS = [
     h.strip() for h in _raw_mcp_redirect_hosts.split(',') if h.strip()
