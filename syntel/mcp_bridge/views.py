@@ -402,9 +402,30 @@ logger = logging.getLogger('mcp_bridge')
 _MAX_MCP_DECOMPRESSED_BYTES = 10 * 1024 * 1024
 
 
-def _decode_mcp_request_body(request: HttpRequest) -> bytes:
-    """Return raw UTF-8 JSON bytes, decompressing gzip/deflate Content-Encoding safely."""
+def _read_raw_mcp_body(request: HttpRequest) -> bytes:
+    """Read request body, falling back to wsgi.input when Transfer-Encoding: chunked omits Content-Length."""
     raw = request.body
+    transfer_encoding = (request.headers.get('Transfer-Encoding') or '').strip().lower()
+    if not raw and 'chunked' in transfer_encoding:
+        wsgi_input = request.META.get('wsgi.input')
+        if wsgi_input is not None:
+            chunks: list[bytes] = []
+            total = 0
+            while True:
+                chunk = wsgi_input.read(65536)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > _MAX_MCP_DECOMPRESSED_BYTES:
+                    raise ValueError('MCP chunked payload exceeds 10MB limit.')
+                chunks.append(chunk)
+            raw = b''.join(chunks)
+    return raw
+
+
+def _decode_mcp_request_body(request: HttpRequest) -> bytes:
+    """Return raw UTF-8 JSON bytes, reading chunked streams and decompressing gzip/deflate safely."""
+    raw = _read_raw_mcp_body(request)
     encoding = (request.headers.get('Content-Encoding') or '').strip().lower()
     if encoding in ('gzip', 'x-gzip'):
         with gzip.GzipFile(fileobj=io.BytesIO(raw)) as gz:
