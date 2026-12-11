@@ -157,10 +157,21 @@ urlpatterns = [
         name='mcp_well_known_protected_resource',
     ),
     path(
+        '.well-known/oauth-protected-resource/mcp',
+        mcp_views.well_known_protected_resource,
+        name='mcp_well_known_protected_resource_mcp',
+    ),
+    path(
+        '.well-known/oauth-protected-resource/mcp/',
+        mcp_views.well_known_protected_resource,
+        name='mcp_well_known_protected_resource_mcp_slash',
+    ),
+    path(
         '.well-known/oauth-authorization-server',
         mcp_views.well_known_authorization_server,
         name='mcp_well_known_authorization_server',
     ),
+    path('mcp', mcp_views.mcp_endpoint, name='mcp_endpoint_no_slash'),
     path('mcp/', include('mcp_bridge.urls')),
     path('', include('purchases.urls')),
     # API Documentation — restricted to admin users
