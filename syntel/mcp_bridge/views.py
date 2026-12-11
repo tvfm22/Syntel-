@@ -436,6 +436,20 @@ def mcp_endpoint(request: HttpRequest) -> HttpResponse:
 
     try:
         raw_body = _decode_mcp_request_body(request)
+        if not raw_body.strip():
+            header_version = (request.headers.get('MCP-Protocol-Version') or '').strip()
+            protocol_version = (
+                header_version if header_version in SUPPORTED_PROTOCOL_VERSIONS else DEFAULT_PROTOCOL_VERSION
+            )
+            logger.info(
+                'MCP empty POST probe accepted: accept=%r protocol_version=%r transfer_encoding=%r',
+                request.headers.get('Accept', ''),
+                header_version,
+                request.headers.get('Transfer-Encoding', ''),
+            )
+            response = HttpResponse(status=202)
+            response['MCP-Protocol-Version'] = protocol_version
+            return response
         payload = json.loads(raw_body.decode('utf-8'))
     except (OSError, zlib.error, ValueError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         logger.warning(
